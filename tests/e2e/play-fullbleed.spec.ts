@@ -75,3 +75,96 @@ test('(c) 走一步後按返回 → 回到 /，「繼續對局」接得回原局
   await expect(page.getByTestId('score-sheet')).toContainText('e4')
   await expect(page.locator(NAV)).toHaveCount(0)
 })
+
+// 換掉真的 Stockfish：只回 uciok／readyok、不回 bestmove（AI 永遠在想）。下面三條測的是畫面與旗標，不是引擎。
+async function stubStockfish(page: Page): Promise<void> {
+  await page.route('**/stockfish/stockfish-18-lite-single.js', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: "onmessage=function(e){var d=String(e.data).trim();if(d==='uci')postMessage('uciok');else if(d==='isready')postMessage('readyok')}",
+    }),
+  )
+}
+
+async function startAsWhite(page: Page): Promise<void> {
+  await page.goto('/play', { waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: '執白' }).click()
+  await page.getByRole('button', { name: '開始對局' }).click()
+  await expect(page.getByText('輪到你')).toBeVisible()
+}
+
+test('(e) 「思考中」字色是 ink，仍帶 ai-breathe（對比修正，動畫不動）', async ({ page }) => {
+  await stubStockfish(page)
+  await startAsWhite(page)
+  await clickSquare(page, 'e2')
+  await clickSquare(page, 'e4')
+  // 引擎被換掉不會回 bestmove，AI 一直在想；MIN_THINK_MS＝900ms 之內也穩定停在這個狀態
+  const thinking = page.getByText('思考中')
+  await expect(thinking).toBeVisible()
+  await expect(thinking).toHaveCSS('color', 'rgb(61, 34, 16)')
+  await expect(thinking).toHaveClass(/ai-breathe/)
+})
+
+test('(f) 完局讀屏播報：常駐 role=status 在完局後念出標題與原因', async ({ page }) => {
+  await stubStockfish(page)
+  await startAsWhite(page)
+  const status = page.getByTestId('game-over-announcement')
+  await expect(status).toHaveAttribute('role', 'status')
+  await expect(status).toHaveText('')
+
+  // DEV 工具（Ctrl+Shift+F）擺一個白方一步殺：Ra8#
+  await page.keyboard.press('Control+Shift+F')
+  await page.getByPlaceholder(/Paste FEN/).fill('6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1')
+  await page.getByRole('button', { name: 'Set FEN' }).click()
+  await clickSquare(page, 'a1')
+  await clickSquare(page, 'a8')
+
+  await expect(page.getByTestId('game-over-paper')).toBeVisible()
+  await expect(status).toHaveText('你贏了，將殺，第 1 回合。')
+})
+
+test('(g) 走一步後返回首頁，isGameInProgress 歸零', async ({ page }) => {
+  await stubStockfish(page)
+  await startAsWhite(page)
+  await clickSquare(page, 'e2')
+  await clickSquare(page, 'e4')
+  await expect(page.getByTestId('score-sheet')).toContainText('e4')
+
+  const inProgress = (): Promise<boolean> =>
+    page.evaluate(() => {
+      const app = (document.querySelector('#app') as unknown as { __vue_app__: { config: { globalProperties: { $pinia: { state: { value: { game: { isGameInProgress: boolean } } } } } } } }).__vue_app__
+      return app.config.globalProperties.$pinia.state.value.game.isGameInProgress
+    })
+  expect(await inProgress()).toBe(true)
+
+  await page.getByTestId('task-top-row-back').click()
+  await expect(page).toHaveURL('/')
+  expect(await inProgress()).toBe(false)
+})
+
+test('(h) 繼續對局：記譜紙捲到最新一手', async ({ page }) => {
+  await stubStockfish(page)
+  // 44 回合（88 個 ply）的合法對局，輪到白方（玩家）
+  const moves = ["g2g4","b7b6","h2h3","b6b5","f2f3","f7f6","a2a3","h7h5","e2e4","f6f5","f1e2","h8h6","a1a2","g8f6","d2d3","a7a5","a3a4","b5b4","e1d2","f5g4","f3f4","e7e5","b1a3","f8c5","d3d4","d7d5","d1f1","e5d4","d2d3","e8d7","f1g2","d8e8","a3c4","e8e6","h3h4","e6d6","h1h3","d6e6","g2g3","d7e7","g3g2","c5d6","g2h2","e7f8","a2a1","h6h8","h2g3","b8a6","h3h2","c8b7","e2d1","g7g6","h2d2","h8h7","g3h3","h7e7","h3h1","d5c4","d3d4","a8b8","d2d3","f8g7","d1e2","b8c8","d3d1","c7c5","d4e3","b7c6","g1f3","c6d7","a1b1","f6e4","d1d4","e6e5","d4d5","d6c7","f3g1","g7f6","e2d1","d7f5","b1a1","e4c3","f4e5","f6f7","h1e4","a6b8","d5d6","f5d7"]
+  await page.addInitScript((m) => {
+    localStorage.setItem('pgr:resume:game', JSON.stringify({ moves: m, playerColor: 'white', level: 3, playerMoveTimes: [], updatedAt: Date.now() }))
+  }, moves)
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: /^繼續/ }).first().click()
+  await expect(page).toHaveURL('/play')
+
+  const sheet = page.getByTestId('score-sheet')
+  await expect(sheet).toBeVisible()
+  const gap = await sheet.evaluate((el) => el.scrollHeight - (el.scrollTop + el.clientHeight))
+  expect(gap).toBeLessThanOrEqual(36 + 1) // 一列高（ROW_PX）以內
+  // 最後一手（第 44 回合）在可視範圍內
+  const last = sheet.locator('[data-last]')
+  await expect(last).toBeVisible()
+  const inView = await last.evaluate((row) => {
+    const scroller = row.closest('[data-testid=score-sheet]') as HTMLElement
+    const r = row.getBoundingClientRect()
+    const s = scroller.getBoundingClientRect()
+    return r.top >= s.top - 1 && r.bottom <= s.bottom + 1
+  })
+  expect(inView).toBe(true)
+})

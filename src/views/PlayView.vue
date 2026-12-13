@@ -9,7 +9,7 @@ import ScoreSheet from '@/components/play/score-sheet.vue'
 import ResultSeal from '@/components/play/result-seal.vue'
 import type { MoveMadePayload } from '@/composables/use-chess-board'
 import { useGameLifecycle } from '@/modules/game-lifecycle/use-game-lifecycle'
-import { gameOverDisplay } from '@/modules/game-lifecycle/game-over-display'
+import { gameOverDisplay, outcomeBlurb } from '@/modules/game-lifecycle/game-over-display'
 import { usePlayEngine } from '@/modules/chess-engine/play-engine'
 import { useGameStore } from '@/stores/game-store'
 import { useUiStore } from '@/stores/ui-store'
@@ -111,6 +111,7 @@ watch(terminal, (t) => {
 // then dispose the engine so its Stockfish Worker + visibilitychange listener don't leak per visit.
 onBeforeUnmount(() => {
   if (resumeStore.hasResume) void resumeStore.syncToCloud()
+  gameStore.setGameInProgress(false)
   engine.dispose()
 })
 
@@ -249,30 +250,25 @@ const playerWon = computed(() => {
   return (r === '1-0' && playerColor.value === 'white') || (r === '0-1' && playerColor.value === 'black')
 })
 
-const isDraw = computed(() => terminal.value?.result === '1/2-1/2')
-
 // 完局紙的標題／副標／印（純函式算，元件只負責排版）。
 const overDisplay = computed(() =>
   terminal.value ? gameOverDisplay(terminal.value, playerColor.value, moveHistory.value.length) : null,
 )
 
-// 完局一句話講評（Gambit 平靜語氣，稱呼你；不長）。依結果＋結束原因給不同句子。
-const outcomeBlurb = computed(() => {
-  const reason = terminal.value?.endReason
-  if (isDraw.value) return '勢均力敵的一盤，各有所守。'
-  if (playerWon.value) {
-    if (reason === 'checkmate') return '將殺成立了。'
-    if (reason === 'resignation') return '對手投降了，這盤你掌握得很好。'
-    return '穩穩拿下這一盤。'
-  }
-  // 落敗三句不再指向「再來一盤」——主按鈕已改成賽後檢討，文案催下一局會跟版面打架。
-  if (reason === 'checkmate') return '被將死了。我們回去看看它是從哪裡開始的。'
-  if (reason === 'resignation') return '這盤先投降了。輸贏都是練習的一部分。'
-  return '這盤輸了。'
+// 完局一句話講評；逼和要看終局 FEN 輪到誰（第二欄）。
+const outcomeText = computed(() =>
+  terminal.value ? outcomeBlurb(terminal.value, playerColor.value, fen.value.split(' ')[1] === 'b' ? 'black' : 'white') : '',
+)
+
+// 完局讀屏播報：常駐的 live region，完局時才填字（掛載即帶內容的 aria-live 會被讀屏跳過）。
+const gameOverAnnouncement = computed(() => {
+  const d = overDisplay.value
+  // 讀屏不念「·」，改用逗號分句。
+  return d ? `${d.title}，${d.reasonLabel}，第 ${d.moveNumber} 回合。` : ''
 })
 
 // 不用 lookbehind：Safari 16.4 才支援，在 16.0–16.3 會讓整個 PlayView chunk 解析失敗。
-const blurbParts = computed(() => outcomeBlurb.value.match(/[^。]+。?/g) ?? [])
+const blurbParts = computed(() => outcomeText.value.match(/[^。]+。?/g) ?? [])
 
 // Record a win at the chosen Skill Level so the setup modal can nudge to the next rung.
 watch(terminal, (t) => {
@@ -312,6 +308,7 @@ if (isDev) {
          手機：頂列 → 木盤 → 記譜紙（填滿剩下的高度）；桌機（≥md）：左盤右紙，紙與盤等高。
          這段註解要留在根元素裡面：放在 template 根層會讓元件變成多根節點，離開頁面時 out-in 換頁卡住、整頁空白。 -->
     <TaskTopRow :title="topTitle" :subtitle="topSubtitle" @back="goBack" />
+    <p class="sr-only" role="status" aria-live="polite" aria-atomic="true" data-testid="game-over-announcement">{{ gameOverAnnouncement }}</p>
 
     <div class="flex flex-1 flex-col md:m-auto md:flex-none md:flex-row md:gap-6 md:p-6">
       <!-- 棋盤寬度只用寬度公式設上限：手機另扣掉「頂列＋紙的最小高度」(19.125rem)，矮螢幕盤跟著縮，
@@ -358,7 +355,7 @@ if (isDev) {
                 <span class="font-bold">輪到你</span>
               </template>
               <template v-else>
-                <span class="ai-breathe text-ink-muted">思考中</span>
+                <span class="ai-breathe text-ink">思考中</span>
                 <span class="thinking-dots text-xs tracking-[2px] text-ink-muted" aria-hidden="true">●●●</span>
               </template>
             </div>

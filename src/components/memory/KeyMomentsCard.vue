@@ -462,7 +462,7 @@ onBeforeUnmount(() => {
         </template>
         <div class="mt-3.5 min-h-0 flex-1 overflow-y-auto border-t border-line pt-2.5" data-testid="memory-flow">
           <p class="font-sans text-label font-bold tracking-[0.06em] text-ink-muted">這一盤 · {{ sanRows.length }} 回合</p>
-          <p class="mt-1 font-num text-[11px] leading-[22px] text-ink">
+          <p class="mt-1 font-num text-sm leading-[22px] text-ink">
             <!-- inline-block：每回合一塊、塊內不斷行，塊與塊之間可以換行 -->
             <span v-for="row in sanRows" :key="row.n" class="mr-1.5 inline-block whitespace-nowrap">
               <span class="text-ink-muted">{{ row.n }}.</span> {{ row.black ? `${row.white} ${row.black}` : row.white }}

@@ -27,7 +27,7 @@ const REASON_LABEL: Record<EndReason, string> = {
   resignation: '投降',
   stalemate: '逼和',
   'insufficient-material': '子力不足',
-  'fifty-move': '五十步',
+  'fifty-move': '五十回合',
   threefold: '三次重複',
 }
 
@@ -66,4 +66,49 @@ export function gameOverDisplay(
     moveNumber,
     subtitle: `${reasonLabel} · 第 ${moveNumber} 回合`,
   }
+}
+
+const DRAW_BLURB: Record<'insufficient-material' | 'fifty-move' | 'threefold', string> = {
+  'insufficient-material': '雙方剩下的子都不夠將死對方，這盤只能和。',
+  'fifty-move': '連著五十回合沒有吃子、也沒有動兵，這盤算和。',
+  threefold: '同一個局面出現了第三次，這盤算和。',
+}
+
+/**
+ * 完局一句話講評（Gambit 平靜語氣，稱呼你；不長）。依結果＋結束原因給不同句子。
+ *
+ * 逼和的條件是「輪到的一方沒被將軍、但整方沒有任何合法步」，所以要知道是誰被逼和：
+ * `sideToMove` 取終局 FEN 的輪走方（逼和時就是被逼和的一方）。
+ *
+ * @param terminal 對局的終局狀態
+ * @param playerColor 玩家執的顏色
+ * @param sideToMove 終局局面輪到哪一方走
+ */
+export function outcomeBlurb(
+  terminal: TerminalState,
+  playerColor: 'white' | 'black',
+  sideToMove: 'white' | 'black',
+): string {
+  const reason = terminal.endReason
+  if (terminal.result === '1/2-1/2') {
+    if (reason === 'stalemate') {
+      return sideToMove === playerColor
+        ? '你沒被將軍，卻已經無棋可走，這盤成了逼和。'
+        : '對手沒被將軍，卻已經無棋可走，這盤成了逼和。'
+    }
+    if (reason === 'insufficient-material' || reason === 'fifty-move' || reason === 'threefold') {
+      return DRAW_BLURB[reason]
+    }
+    return '勢均力敵的一盤，各有所守。'
+  }
+  const playerWon = (terminal.result === '1-0') === (playerColor === 'white')
+  if (playerWon) {
+    if (reason === 'checkmate') return '將殺成立了。'
+    if (reason === 'resignation') return '對手投降了，這盤你掌握得很好。'
+    return '穩穩拿下這一盤。'
+  }
+  // 落敗三句不再指向「再來一盤」——主按鈕已改成賽後檢討，文案催下一局會跟版面打架。
+  if (reason === 'checkmate') return '被將死了。我們回去看看它是從哪裡開始的。'
+  if (reason === 'resignation') return '這盤先投降了。輸贏都是練習的一部分。'
+  return '這盤輸了。'
 }

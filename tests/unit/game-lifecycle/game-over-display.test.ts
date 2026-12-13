@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { gameOverDisplay } from '@/modules/game-lifecycle/game-over-display'
+import { gameOverDisplay, outcomeBlurb } from '@/modules/game-lifecycle/game-over-display'
+import { lintNeve } from '@/modules/memory/persona-lint'
 
 describe('gameOverDisplay', () => {
   describe('outcome and title', () => {
@@ -38,7 +39,7 @@ describe('gameOverDisplay', () => {
       ['checkmate', '1-0', '將殺'],
       ['stalemate', '1/2-1/2', '逼和'],
       ['insufficient-material', '1/2-1/2', '子力不足'],
-      ['fifty-move', '1/2-1/2', '五十步'],
+      ['fifty-move', '1/2-1/2', '五十回合'],
       ['threefold', '1/2-1/2', '三次重複'],
     ] as const)('test_%s_label', (endReason, result, label) => {
       expect(gameOverDisplay({ endReason, result }, 'white', 10).reasonLabel).toBe(label)
@@ -82,6 +83,57 @@ describe('gameOverDisplay', () => {
     it('test_invalid_ply_count_throws', () => {
       expect(() => gameOverDisplay({ endReason: 'checkmate', result: '1-0' }, 'white', -1)).toThrow(RangeError)
       expect(() => gameOverDisplay({ endReason: 'checkmate', result: '1-0' }, 'white', 2.5)).toThrow(RangeError)
+    })
+  })
+
+  describe('outcomeBlurb', () => {
+    it('test_stalemate_opponent_is_stalemated_says_opponent', () => {
+      // 玩家執白、輪到黑（對手）卻無棋可走
+      const s = outcomeBlurb({ endReason: 'stalemate', result: '1/2-1/2' }, 'white', 'black')
+      expect(s).toBe('對手沒被將軍，卻已經無棋可走，這盤成了逼和。')
+    })
+
+    it('test_stalemate_player_is_stalemated_says_you', () => {
+      const s = outcomeBlurb({ endReason: 'stalemate', result: '1/2-1/2' }, 'white', 'white')
+      expect(s).toBe('你沒被將軍，卻已經無棋可走，這盤成了逼和。')
+    })
+
+    it('test_stalemate_blurbs_do_not_use_king_cannot_move_as_condition', () => {
+      for (const side of ['white', 'black'] as const) {
+        const s = outcomeBlurb({ endReason: 'stalemate', result: '1/2-1/2' }, 'white', side)
+        expect(s).not.toContain('國王')
+        expect(s).not.toContain('動不了')
+      }
+    })
+
+    it.each([
+      ['insufficient-material', '雙方剩下的子都不夠將死對方，這盤只能和。'],
+      ['fifty-move', '連著五十回合沒有吃子、也沒有動兵，這盤算和。'],
+      ['threefold', '同一個局面出現了第三次，這盤算和。'],
+    ] as const)('test_draw_%s_blurb', (endReason, expected) => {
+      expect(outcomeBlurb({ endReason, result: '1/2-1/2' }, 'black', 'white')).toBe(expected)
+    })
+
+    it('test_win_and_loss_blurbs_unchanged', () => {
+      expect(outcomeBlurb({ endReason: 'checkmate', result: '1-0' }, 'white', 'black')).toBe('將殺成立了。')
+      expect(outcomeBlurb({ endReason: 'resignation', result: '0-1' }, 'black', 'white')).toBe('對手投降了，這盤你掌握得很好。')
+      expect(outcomeBlurb({ endReason: 'checkmate', result: '0-1' }, 'white', 'white')).toBe('被將死了。我們回去看看它是從哪裡開始的。')
+      expect(outcomeBlurb({ endReason: 'resignation', result: '1-0' }, 'black', 'white')).toBe('這盤先投降了。輸贏都是練習的一部分。')
+      expect(outcomeBlurb({ endReason: 'fifty-move', result: '1-0' }, 'black', 'white')).toBe('這盤輸了。')
+    })
+
+    it('test_every_blurb_passes_lintNeve', () => {
+      const results = ['1-0', '0-1', '1/2-1/2'] as const
+      const reasons = ['checkmate', 'resignation', 'stalemate', 'insufficient-material', 'fifty-move', 'threefold'] as const
+      for (const result of results) {
+        for (const endReason of reasons) {
+          for (const color of ['white', 'black'] as const) {
+            for (const side of ['white', 'black'] as const) {
+              expect(lintNeve(outcomeBlurb({ endReason, result }, color, side))).toEqual([])
+            }
+          }
+        }
+      }
     })
   })
 })
