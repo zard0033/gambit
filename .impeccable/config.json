@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "design/demos/visual-redesign-2026-11/motion-compare-1b.html"
+        ],
+        "createdAt": "2026-12-13T14:57:05.925Z",
+        "reason": "project design system: Gambit CLAUDE.md iron rule mandates warm cream content area (design/gambit-design-system); demo page mirrors src/assets/main.css tokens"
+      }
+    ]
+  }
+}

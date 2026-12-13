@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gambit 動效與深淺對照 · 第 1 波 1b（課程與判斷場）</title>
+<style>
+@font-face { font-family: 'Sarasa UI TC'; font-weight: 400; font-display: swap; src: url('./fonts/sarasa-ui-tc-400.recut.woff2') format('woff2'); }
+@font-face { font-family: 'Sarasa UI TC'; font-weight: 700; font-display: swap; src: url('./fonts/sarasa-ui-tc-700.recut.woff2') format('woff2'); }
+
+:root {
+  /* 照抄 src/assets/main.css 的 @theme */
+  --font-sans: 'Sarasa UI TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
+  --color-surface-card: #fcf9f3;
+  --color-surface-base: #faf6f0;
+  --color-surface-deep: #103029;
+  --color-surface-deep-2: #18443a;
+  --color-line: #e0d3bd;
+  --color-ink: #3d2210;
+  --color-ink-muted: #7a5c44;
+  --color-ink-on-deep: #e7f1ec;
+  --color-ink-on-deep-dim: #9bbdb1;
+  --color-hairline-on-deep: rgba(231, 241, 236, 0.14);
+  --color-primary: #1c7059;
+  --color-primary-fg: #ffffff;
+  --color-gold: #f8b500;
+  --color-hint-light: #faf2e2;
+  --color-hint-ring: #e3c186;
+  --color-hint-fg: #3d2210;
+  --shadow-card: 0 1px 2px rgba(61, 34, 16, 0.04), 0 4px 14px rgba(61, 34, 16, 0.06);
+  --shadow-on-deep: 0 12px 28px rgba(24, 12, 4, 0.55);
+  --radius-card: 0.75rem;
+  --fleck-scale: 1.6; /* main.css:387，亮底粒子放大 */
+  --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+* { box-sizing: border-box; margin: 0; }
+body { padding: 32px 24px 64px; background: #dedcd8; color: #3b3a38; font-family: var(--font-sans); font-size: 16px; line-height: 1.5; }
+h1 { font-size: 22px; line-height: 1.4; }
+h2 { margin: 40px 0 8px; font-size: 18px; line-height: 1.4; }
+code { font-size: 12px; }
+.lead { max-width: 780px; margin-top: 8px; font-size: 14px; line-height: 1.75; color: #55524d; }
+.lead strong { color: #3b3a38; }
+.controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 20px 0 8px; font-size: 14px; }
+button.btn { min-height: 44px; padding: 0 16px; border: 1px solid #a9a6a0; border-radius: 8px; background: #fff; font: inherit; font-size: 14px; cursor: pointer; }
+.controls label { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+
+.grid { display: grid; grid-template-columns: 200px repeat(2, 390px); gap: 16px 24px; align-items: start; width: max-content; margin-top: 16px; }
+.colhead { font: 700 13px/1.4 var(--font-sans); letter-spacing: 0.04em; color: #3b3a38; }
+.rowhead b { display: block; font-size: 15px; }
+.rowhead span { display: block; margin-top: 2px; font-size: 13px; line-height: 1.6; color: #5d5b57; }
+.rowhead .btn { margin-top: 8px; min-height: 44px; }
+.rowhead .tag { display: inline-block; margin-top: 6px; padding: 1px 8px; border-radius: 4px; background: #f2d9d5; color: #8a2a1e; font-size: 12px; line-height: 1.6; }
+
+.stage { padding: 16px; background: var(--color-surface-deep); border-radius: 4px; min-height: 100px; }
+.sublabel { margin-bottom: 6px; font-size: 12px; line-height: 1.5; color: #5d5b57; }
+.cell { min-width: 0; }
+
+/* ---------- 共用：模擬課程完成卡 ---------- */
+.cert { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; padding: 20px 20px 18px; border-radius: 12px; background: var(--color-surface-card); border: 1px solid var(--color-line); color: var(--color-ink); text-align: center; box-shadow: var(--shadow-card); }
+.cert .kicker { font-size: 13px; font-weight: 700; letter-spacing: 0.1em; color: var(--color-ink-muted); }
+.cert .rule { display: flex; align-items: center; gap: 8px; width: 100%; margin: 12px 0; }
+.cert .rule i { flex: 1; height: 1px; background: linear-gradient(to right, transparent, rgba(248, 181, 0, 0.4)); }
+.cert .rule i:last-child { background: linear-gradient(to left, transparent, rgba(248, 181, 0, 0.4)); }
+.cert .rule b { width: 5px; height: 5px; transform: rotate(45deg); background: rgba(248, 181, 0, 0.55); }
+.cert .title { font-size: 20px; font-weight: 700; line-height: 1.4; }
+.cert .sum { margin-top: 8px; font-size: 16px; line-height: 1.7; }
+.cert .cta { margin-top: 16px; width: 100%; min-height: 44px; border: 0; border-radius: 8px; background: var(--color-primary); color: var(--color-primary-fg); font: 700 14px var(--font-sans); }
+
+/* ---------- 1 課程完成卡 ---------- */
+/* 現況：LessonPlayer.vue:483-494 */
+@keyframes lesson-complete-in { from { opacity: 0; transform: translateY(14px) scale(0.95); } to { opacity: 1; transform: translateY(0) scale(1); } }
+.go .r1-now { animation: lesson-complete-in 0.38s cubic-bezier(0.34, 1.56, 0.64, 1); }
+body.rm .r1-now { animation: none; }
+/* 候選：250ms、ease-settle、只動 opacity＋translateY、不回彈 */
+@keyframes r1-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.go .r1-alt { animation: r1-in 250ms var(--ease-settle) both; }
+body.rm .r1-alt { animation: none; }
+
+/* ---------- 2 深化完成卡 ---------- */
+.dim-stage { position: relative; overflow: hidden; padding: 0; min-height: 300px; background: var(--color-surface-deep-2); }
+.dim-stage .back { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(8, 1fr); }
+.dim-stage .back span:nth-child(odd) { background: rgba(231, 241, 236, 0.07); }
+.dim-stage .back span:nth-child(4n+1):nth-child(odd) { background: rgba(231, 241, 236, 0.07); }
+.overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(8, 24, 18, 0.55); }
+.wrap { width: 100%; padding: 22px 20px; border-radius: 18px; background: var(--color-surface-card); color: var(--color-ink); text-align: center; box-shadow: 0 12px 40px rgba(8, 24, 18, 0.4); }
+.wrap .kicker { font-size: 13px; font-weight: 700; letter-spacing: 0.1em; color: var(--color-ink-muted); }
+.wrap .title { margin-top: 6px; font-size: 20px; font-weight: 700; }
+.wrap .sum { margin-top: 10px; font-size: 16px; line-height: 1.7; }
+.wrap .cta { margin-top: 16px; width: 100%; min-height: 44px; border: 0; border-radius: 8px; background: var(--color-primary); color: var(--color-primary-fg); font: 700 14px var(--font-sans); }
+/* 現況：DeepeningWrapUp.vue:91-101（遮罩 transition 0.25s ease；卡片 animation 0.34s 回彈；Vue Transition 在這裡用 animation 模擬） */
+@keyframes wrap-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wrap-card-in { from { opacity: 0; transform: translateY(12px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+.go .r2-now.overlay { animation: wrap-fade 0.25s ease both; }
+.go .r2-now .wrap { animation: wrap-card-in 0.34s cubic-bezier(0.34, 1.56, 0.64, 1); }
+body.rm .r2-now.overlay, body.rm .r2-now .wrap { animation: none; }
+/* 候選：遮罩 200ms、卡片 250ms，不回彈 */
+.go .r2-alt.overlay { animation: wrap-fade 200ms var(--ease-settle) both; }
+.go .r2-alt .wrap { animation: r1-in 250ms var(--ease-settle) both; }
+body.rm .r2-alt.overlay, body.rm .r2-alt .wrap { animation: none; }
+
+/* ---------- 3 金點 ---------- */
+.fleck-host { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.fleck { position: absolute; width: calc(var(--s, 3px) * var(--fleck-scale)); height: calc(var(--s, 3px) * var(--fleck-scale)); border-radius: 999px; background: var(--color-gold); transform: translate(-50%, -50%); }
+/* 現況：main.css:406-421、ink-splatter.vue:24-35（4.5–8s 隨機週期、0–4s 隨機延遲、無限循環） */
+@keyframes ink-fleck { 0%, 100% { opacity: 0.22; transform: translate(-50%, -50%) scale(0.8); } 50% { opacity: 0.65; transform: translate(-50%, -50%) scale(1.12); } }
+.go .r3-now .fleck { animation: ink-fleck ease-in-out infinite; }
+body.rm .r3-now .fleck { animation: none; opacity: 0.42; }
+/* 候選：進場淡入一次到 0.42，之後靜止（reduced-motion 直接是 0.42） */
+@keyframes r3-in { from { opacity: 0; } to { opacity: 0.42; } }
+.r3-alt .fleck { opacity: 0.42; }
+.go .r3-alt .fleck { animation: r3-in 300ms var(--ease-settle) both; }
+body.rm .r3-alt .fleck { animation: none; }
+
+/* ---------- 4 提示鈕燈泡 ---------- */
+.hintrow { display: flex; align-items: center; justify-content: center; min-height: 90px; padding: 24px 0; border-radius: 12px; background: var(--color-surface-card); border: 1px solid var(--color-line); }
+.hintbtn { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 1px solid var(--color-hint-ring); border-radius: 8px; background: var(--color-hint-light); color: var(--color-hint-fg); font: 400 14px var(--font-sans); }
+.hintbtn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* 現況：LessonPlayer.vue:496-507。動的是 box-shadow，違反「box-shadow 動畫禁止」 */
+@keyframes lightbulb-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(201, 135, 46, 0); } 50% { box-shadow: 0 0 0 4px rgba(201, 135, 46, 0.45); } }
+.go .r4-now { animation: lightbulb-glow 1.1s ease-in-out infinite; }
+body.rm .r4-now { animation: none; box-shadow: 0 0 0 3px rgba(201, 135, 46, 0.5); }
+/* 候選：光圈畫在 ::after 上（靜態 box-shadow），動畫只動它的 opacity */
+.hintbtn.halo::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; box-shadow: 0 0 0 4px rgba(201, 135, 46, 0.45); opacity: 0; pointer-events: none; }
+@keyframes halo-loop { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+@keyframes halo-once { from { opacity: 0; } to { opacity: 1; } }
+.go .r4-loop::after { animation: halo-loop 1.1s ease-in-out infinite; }
+.go .r4-once::after { animation: halo-once 300ms var(--ease-settle) both; }
+body.rm .r4-loop::after, body.rm .r4-once::after { animation: none; opacity: 1; }
+
+/* ---------- P1 深淺對照 ---------- */
+.p1 { display: grid; grid-template-columns: 200px repeat(2, 390px); gap: 16px 24px; align-items: start; width: max-content; margin-top: 16px; }
+.board { width: 200px; height: 200px; margin: 0 auto 14px; display: grid; grid-template-columns: repeat(8, 1fr); border: 6px solid #6f4b30; border-radius: 3px; }
+.board span:nth-child(16n+1), .board span:nth-child(16n+3), .board span:nth-child(16n+5), .board span:nth-child(16n+7), .board span:nth-child(16n+10), .board span:nth-child(16n+12), .board span:nth-child(16n+14), .board span:nth-child(16n+16) { background: #e8d3b0; }
+.board span:nth-child(16n+2), .board span:nth-child(16n+4), .board span:nth-child(16n+6), .board span:nth-child(16n+8), .board span:nth-child(16n+9), .board span:nth-child(16n+11), .board span:nth-child(16n+13), .board span:nth-child(16n+15) { background: #b58863; }
+.dlg { padding: 15px; border: 1px solid; border-radius: var(--radius-card); }
+.dlg.light { border-color: var(--color-line); background: var(--color-surface-card); color: var(--color-ink); box-shadow: var(--shadow-card); }
+.dlg.deep { border-color: var(--color-hairline-on-deep); background: var(--color-surface-deep-2); color: var(--color-ink-on-deep); }
+.dlg .who { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 13px; font-weight: 700; }
+.dlg .av { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; color: #fff; background: var(--color-primary); }
+.dlg.deep .av { background: #0b211b; color: var(--color-ink-on-deep); box-shadow: 0 0 0 1px var(--color-hairline-on-deep); }
+.dlg p { font-size: 16px; line-height: 1.7; }
+.dlg .small { margin-top: 6px; font-size: 13px; line-height: 1.6; color: var(--color-ink-muted); }
+.dlg.deep .small { color: var(--color-ink-on-deep-dim); }
+.dlg .act { margin-top: 12px; width: 100%; min-height: 44px; border-radius: 8px; font: 700 14px var(--font-sans); }
+.dlg.light .act { border: 1px solid var(--color-line); background: var(--color-surface-card); color: var(--color-ink); }
+.dlg.deep .act { border: 1px solid var(--color-hairline-on-deep); background: transparent; color: var(--color-ink-on-deep); }
+.ratio { max-width: 780px; margin-top: 16px; font-size: 13px; line-height: 1.75; color: #5d5b57; }
+.ratio li { margin-left: 18px; }
+
+.notes { max-width: 780px; margin-top: 32px; font-size: 13px; line-height: 1.75; color: #5d5b57; }
+.notes li { margin-left: 18px; }
+</style>
+</head>
+<body>
+<h1>動效與深淺對照 · 第 1 波 1b（課程與判斷場）</h1>
+<p class="lead">
+  <strong>這一頁只供選擇。</strong><code>src/</code> 裡的動畫在你選之前一個字都不改。上半是 P3 的四組長動畫（左欄＝現在 app 裡的樣子，右欄＝收進 150–300ms、只動 transform／opacity 的候選）；
+  下半是 P1 的 Neve 對話框淺卡／深青對照。動畫列都有「重播」鈕，勾選「減少動態」可模擬 <code>prefers-reduced-motion</code>（預設跟隨你的系統設定）。
+</p>
+
+<div class="controls">
+  <button type="button" class="btn" id="replay-all">全部重播</button>
+  <label><input type="checkbox" id="rm"> 減少動態（prefers-reduced-motion）</label>
+</div>
+
+<h2>P3 · 四組長動畫</h2>
+<div class="grid">
+  <span></span>
+  <span class="colhead">現況</span>
+  <span class="colhead">候選（150–300ms，只動 opacity／transform）</span>
+
+  <!-- 現況來源：src/components/lesson/LessonPlayer.vue:483-494（@keyframes lesson-complete-in 與 .lesson-complete，0.38s cubic-bezier(0.34,1.56,0.64,1)，reduced-motion 時 animation:none）。用在 :402 的完成收尾卡。 -->
+  <div class="rowhead"><b>1 · 課程完成卡</b><span>現況：0.38s 回彈（opacity＋上移 14px＋scale 0.95→1）。<br>候選：250ms <code>ease-settle</code>，只動 opacity＋上移 8px，不回彈，和完局紙同一條曲線。</span><button type="button" class="btn" data-replay="r1">重播</button></div>
+  <div class="stage" data-demo="r1"><div class="cert r1-now"><span class="kicker">第一章 · 基礎</span><div class="rule"><i></i><b></b><i></i></div><div class="title">兵的走法</div><p class="sum">兵一次走一格，吃子時才斜走。</p><button class="cta" type="button">繼續下一課</button></div></div>
+  <div class="stage" data-demo="r1"><div class="cert r1-alt"><span class="kicker">第一章 · 基礎</span><div class="rule"><i></i><b></b><i></i></div><div class="title">兵的走法</div><p class="sum">兵一次走一格，吃子時才斜走。</p><button class="cta" type="button">繼續下一課</button></div></div>
+
+  <!-- 現況來源：src/components/lesson/DeepeningWrapUp.vue:91-101（遮罩 .wrap-fade-enter-active transition opacity 0.25s ease；卡片 animation wrap-card-in 0.34s cubic-bezier(0.34,1.56,0.64,1)，opacity＋上移 12px＋scale 0.96）。遮罩底色 :53 的 rgba(8,24,18,0.55)。 -->
+  <div class="rowhead"><b>2 · 深化完成卡</b><span>現況：遮罩 0.25s 淡入，卡片 0.34s 回彈。<br>候選：遮罩 200ms，卡片 250ms 不回彈。<br>若 P2 選 B（改成就地換掉對話框），這組會跟著彈窗消失。</span><button type="button" class="btn" data-replay="r2">重播</button></div>
+  <div class="stage dim-stage" data-demo="r2"><div class="back"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><div class="overlay r2-now"><div class="wrap"><div class="kicker">· 深化完成 ·</div><div class="title">捉雙</div><p class="sum">一個子同時打兩個目標，對方只能保一個。</p><button class="cta" type="button">回棋理地圖</button></div></div></div>
+  <div class="stage dim-stage" data-demo="r2"><div class="back"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><div class="overlay r2-alt"><div class="wrap"><div class="kicker">· 深化完成 ·</div><div class="title">捉雙</div><p class="sum">一個子同時打兩個目標，對方只能保一個。</p><button class="cta" type="button">回棋理地圖</button></div></div></div>
+
+  <!-- 現況來源：src/assets/main.css:406-421（.ink-fleck 與 @keyframes ink-fleck，無限循環 ease-in-out；reduced-motion 時 animation:none、opacity 0.42）；src/components/ui/gambit/ink-splatter.vue:24-35（每顆週期 4.5–8s、延遲 0–4s、環狀分佈）；用法 src/views/LessonView.vue:54（count 26、seed 4）。--fleck-scale 1.6 在 main.css:387。 -->
+  <div class="rowhead"><b>3 · 金點（26 顆）</b><span>現況：每顆各自 4.5–8s 無限明暗，擺在一張「已經結束」的卡後面。<br>候選：進場 300ms 淡入到 0.42，之後靜止。</span><button type="button" class="btn" data-replay="r3">重播</button></div>
+  <div class="stage" data-demo="r3"><div class="cert r3-now" data-flecks="now"><div class="fleck-host"></div><span class="kicker">第一章 · 基礎</span><div class="rule"><i></i><b></b><i></i></div><div class="title">兵的走法</div><p class="sum">兵一次走一格，吃子時才斜走。</p></div></div>
+  <div class="stage" data-demo="r3"><div class="cert r3-alt" data-flecks="alt"><div class="fleck-host"></div><span class="kicker">第一章 · 基礎</span><div class="rule"><i></i><b></b><i></i></div><div class="title">兵的走法</div><p class="sum">兵一次走一格，吃子時才斜走。</p></div></div>
+
+  <!-- 現況來源：src/components/lesson/LessonPlayer.vue:496-507（@keyframes lightbulb-glow 動 box-shadow 0 0 0 0 → 0 0 0 4px rgba(201,135,46,0.45)；.lightbulb-glow 1.1s ease-in-out infinite；reduced-motion 為靜態 3px 光圈）。套用處 :430 的「提示」鈕（variant outline，class border-hint-ring bg-hint-light text-hint-fg）。 -->
+  <div class="rowhead"><b>4 · 提示鈕的燈泡呼吸</b><span>走錯後出現，1.1s 無限循環。<br>現況動的是 <code>box-shadow</code>。<span class="tag">違反「box-shadow 動畫禁止」</span><br>候選：光圈改畫在 <code>::after</code> 偽元素上（靜態），動畫只動它的 <code>opacity</code>。分兩種寫法。</span><button type="button" class="btn" data-replay="r4">重播</button></div>
+  <div class="cell" data-demo="r4"><div class="hintrow"><button type="button" class="hintbtn r4-now"><svg viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>提示</button></div></div>
+  <div class="cell" data-demo="r4">
+    <p class="sublabel">甲：保留循環，改成 <code>::after</code> 只動 opacity（1.1s 無限）</p>
+    <div class="hintrow"><button type="button" class="hintbtn halo r4-loop"><svg viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>提示</button></div>
+    <p class="sublabel" style="margin-top:12px">乙：出現時 300ms 亮起，停在靜態光圈（沒有循環）</p>
+    <div class="hintrow"><button type="button" class="hintbtn halo r4-once"><svg viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>提示</button></div>
+  </div>
+</div>
+
+<ul class="notes">
+  <li>候選全部只動 opacity／transform（光圈是靜態 box-shadow 掛在偽元素上、動的是 opacity），時長都在 150–300ms；唯一保留循環的是 4 甲，理由是它和「思考中」一樣是在等你動手的提示，只播一次容易沒看到。</li>
+  <li>減少動態：候選一律直接顯示最終樣子；現況也照 app 現有規則（回彈卡不動、金點定在 0.42、燈泡是靜態 3px 光圈）。</li>
+  <li>左欄的金點與燈泡是持續動的，這是現況本來的樣子；按「重播」只是重新開始計時。</li>
+</ul>
+
+<h2>P1 · Neve 對話框：淺卡或深青</h2>
+<p class="lead">
+  兩個場景各畫一張淺卡、一張深青卡，都放在 <code>surface-deep</code> 底上（課程、判斷場的頁底本來就是深青）。棋盤是示意，字型用 Sarasa（app 裡 Neve 的話是文楷，這頁沒載）。
+  選項 A＝全淺卡、B＝依「要不要你動手」切換、C＝判斷場整頁深青、課程淺卡。
+</p>
+<div class="p1">
+  <span></span>
+  <span class="colhead">淺卡（<code>surface-card</code>＋<code>line</code> 邊，她在說明）</span>
+  <span class="colhead">深青（<code>surface-deep-2</code>＋<code>hairline-on-deep</code> 邊，她要你動手）</span>
+
+  <div class="rowhead"><b>課程的互動步</b><span>「在棋盤上走一步」的那一格。<br>（假資料）</span></div>
+  <div class="stage"><div class="board"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><div class="dlg light"><div class="who"><span class="av">N</span>Neve</div><p>輪到你。把兵走到 e4，佔住中心。</p><p class="small">走錯了可以再試一次。</p></div></div>
+  <div class="stage"><div class="board alt"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><div class="dlg deep"><div class="who"><span class="av">N</span>Neve</div><p>輪到你。把兵走到 e4，佔住中心。</p><p class="small">走錯了可以再試一次。</p></div></div>
+
+  <div class="rowhead"><b>判斷場的未判定態</b><span>每一盤都在等你下判斷。<br>（假資料）</span></div>
+  <div class="stage"><div class="board alt"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><div class="dlg light"><div class="who"><span class="av">N</span>Neve</div><p>這一盤有沒有捉雙？</p><p class="small">有的話走出來，沒有就按下面。</p><button class="act" type="button">這裡沒有</button></div></div>
+  <div class="stage"><div class="board"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><div class="dlg deep"><div class="who"><span class="av">N</span>Neve</div><p>這一盤有沒有捉雙？</p><p class="small">有的話走出來，沒有就按下面。</p><button class="act" type="button">這裡沒有</button></div></div>
+</div>
+
+<ul class="ratio">
+  <li>對比實算（WCAG）：深青卡內文 <code>ink-on-deep</code>（#e7f1ec）對 <code>surface-deep-2</code>（#18443a）<b>9.44:1</b>；小字 <code>ink-on-deep-dim</code>（#9bbdb1）對 <code>surface-deep-2</code> <b>5.35:1</b>。淺卡內文 <code>ink</code> 對 <code>surface-card</code> 13.93:1，小字 <code>ink-muted</code> 5.81:1。文字對比兩種都過 4.5:1。</li>
+  <li>卡對頁底的反差：深青卡（#18443a）對頁底 <code>surface-deep</code>（#103029）只有 <b>1.30:1</b>，只靠一條髮線 <code>hairline-on-deep</code>（14% 不透明）分開，沒有陰影；淺卡對頁底 13.53:1，一眼就浮在頁面上。這是深青卡放在深青頁底上的代價。</li>
+  <li>一屏的深青塊數：判斷場選 C 時，只有一塊深青（對話框）；選 B 時，課程換步會在淺卡與深青之間跳色。</li>
+</ul>
+
+<script>
+(function () {
+  var body = document.body
+
+  // 金點：沿用 ink-splatter.vue 的偽隨機（26 顆、seed 4、環狀分佈）
+  function frac(k) { var v = Math.abs(Math.sin(k * 12.9898)) * 43758.5453; return v - Math.floor(v) }
+  document.querySelectorAll('[data-flecks]').forEach(function (card) {
+    var host = card.querySelector('.fleck-host')
+    var isNow = card.dataset.flecks === 'now'
+    for (var idx = 0; idx < 26; idx++) {
+      var i = idx + 1 + 4 * 7
+      var ang = frac(i * 1.7) * Math.PI * 2
+      var rad = 34 + frac(i * 2.9) * 18
+      var el = document.createElement('span')
+      el.className = 'fleck'
+      el.style.left = (50 + Math.cos(ang) * rad) + '%'
+      el.style.top = (50 + Math.sin(ang) * rad) + '%'
+      el.style.setProperty('--s', (1.8 + frac(i * 3.1) * 2.6).toFixed(1) + 'px')
+      if (isNow) {
+        el.style.animationDuration = (4.5 + frac(i * 2.3) * 3.5).toFixed(1) + 's'
+        el.style.animationDelay = (frac(i * 1.13) * 4).toFixed(1) + 's'
+      }
+      host.appendChild(el)
+    }
+  })
+
+  // 重播：拿掉 .go、強制 reflow、再掛回去，動畫就重新開始
+  function replay(demo) {
+    document.querySelectorAll('[data-demo="' + demo + '"]').forEach(function (el) { el.classList.remove('go') })
+    void body.offsetWidth
+    document.querySelectorAll('[data-demo="' + demo + '"]').forEach(function (el) { el.classList.add('go') })
+  }
+  function replayAll() {
+    var seen = {}
+    document.querySelectorAll('[data-demo]').forEach(function (el) { seen[el.dataset.demo] = 1 })
+    Object.keys(seen).forEach(replay)
+  }
+  document.querySelectorAll('[data-replay]').forEach(function (b) {
+    b.addEventListener('click', function () { replay(b.dataset.replay) })
+  })
+  document.getElementById('replay-all').addEventListener('click', replayAll)
+
+  // 減少動態：預設關閉（這頁是要看動畫的；Windows 關了「動畫效果」時系統會回報 reduce，跟隨系統就整頁不動）
+  var rm = document.getElementById('rm')
+  rm.checked = false
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    rm.parentElement.insertAdjacentHTML('beforeend', '<span style="margin-left:.5em">（你的系統開著「減少動態」，這頁先忽略它）</span>')
+  }
+  function applyRm() { body.classList.toggle('rm', rm.checked); replayAll() }
+  rm.addEventListener('change', applyRm)
+  applyRm()
+})()
+</script>
+</body>
+</html>

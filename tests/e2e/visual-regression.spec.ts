@@ -11,6 +11,7 @@ const ROUTES: readonly [name: string, path: string][] = [
   ['learn', '/learn'],
   ['concepts', '/learn/concepts'],
   ['concept-deepen', '/learn/concept/pin'],
+  ['concept-judge', '/learn/concept/fork/judge?unaided=0'], // 開場白在對話框裡，畫面靜態
   ['lesson', '/learn/pawn-basics'], // 第一課，未上鎖
   ['practice', '/practice/l1-capture-queen'],
   ['history', '/history'],
