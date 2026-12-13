@@ -114,23 +114,32 @@ describe('gameOverDisplay', () => {
       expect(outcomeBlurb({ endReason, result: '1/2-1/2' }, 'black', 'white')).toBe(expected)
     })
 
-    it('test_win_and_loss_blurbs_unchanged', () => {
+    it('test_win_blurbs_state_the_result', () => {
       expect(outcomeBlurb({ endReason: 'checkmate', result: '1-0' }, 'white', 'black')).toBe('將殺成立了。')
-      expect(outcomeBlurb({ endReason: 'resignation', result: '0-1' }, 'black', 'white')).toBe('對手投降了，這盤你掌握得很好。')
-      expect(outcomeBlurb({ endReason: 'checkmate', result: '0-1' }, 'white', 'white')).toBe('被將死了。我們回去看看它是從哪裡開始的。')
-      expect(outcomeBlurb({ endReason: 'resignation', result: '1-0' }, 'black', 'white')).toBe('這盤先投降了。輸贏都是練習的一部分。')
-      expect(outcomeBlurb({ endReason: 'fifty-move', result: '1-0' }, 'black', 'white')).toBe('這盤輸了。')
+      expect(outcomeBlurb({ endReason: 'resignation', result: '0-1' }, 'black', 'white')).toBe('對手投降了，這盤由你收下。')
+    })
+
+    it('test_loss_blurbs_point_back_to_review', () => {
+      expect(outcomeBlurb({ endReason: 'checkmate', result: '0-1' }, 'white', 'white')).toBe('你的王被將死了。回頭看看，局面是從哪一步開始鬆的。')
+      expect(outcomeBlurb({ endReason: 'resignation', result: '1-0' }, 'black', 'white')).toBe('這盤你投降了。撐不住之前的那幾步，值得再看一次。')
+    })
+
+    it('test_impossible_reason_result_combos_throw', () => {
+      expect(() => outcomeBlurb({ endReason: 'fifty-move', result: '1-0' }, 'black', 'white')).toThrow(RangeError)
+      expect(() => outcomeBlurb({ endReason: 'checkmate', result: '1/2-1/2' }, 'white', 'white')).toThrow(RangeError)
     })
 
     it('test_every_blurb_passes_lintNeve', () => {
-      const results = ['1-0', '0-1', '1/2-1/2'] as const
-      const reasons = ['checkmate', 'resignation', 'stalemate', 'insufficient-material', 'fifty-move', 'threefold'] as const
-      for (const result of results) {
-        for (const endReason of reasons) {
-          for (const color of ['white', 'black'] as const) {
-            for (const side of ['white', 'black'] as const) {
-              expect(lintNeve(outcomeBlurb({ endReason, result }, color, side))).toEqual([])
-            }
+      const decisive = ['checkmate', 'resignation'] as const
+      const drawn = ['stalemate', 'insufficient-material', 'fifty-move', 'threefold'] as const
+      const combos = [
+        ...(['1-0', '0-1'] as const).flatMap((result) => decisive.map((endReason) => ({ endReason, result }))),
+        ...drawn.map((endReason) => ({ endReason, result: '1/2-1/2' as const })),
+      ]
+      for (const terminal of combos) {
+        for (const color of ['white', 'black'] as const) {
+          for (const side of ['white', 'black'] as const) {
+            expect(lintNeve(outcomeBlurb(terminal, color, side))).toEqual([])
           }
         }
       }

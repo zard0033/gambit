@@ -68,6 +68,16 @@ export function gameOverDisplay(
   }
 }
 
+const WIN_BLURB: Record<'checkmate' | 'resignation', string> = {
+  checkmate: '將殺成立了。',
+  resignation: '對手投降了，這盤由你收下。',
+}
+
+const LOSS_BLURB: Record<'checkmate' | 'resignation', string> = {
+  checkmate: '你的王被將死了。回頭看看，局面是從哪一步開始鬆的。',
+  resignation: '這盤你投降了。撐不住之前的那幾步，值得再看一次。',
+}
+
 const DRAW_BLURB: Record<'insufficient-material' | 'fifty-move' | 'threefold', string> = {
   'insufficient-material': '雙方剩下的子都不夠將死對方，這盤只能和。',
   'fifty-move': '連著五十回合沒有吃子、也沒有動兵，這盤算和。',
@@ -96,19 +106,15 @@ export function outcomeBlurb(
         ? '你沒被將軍，卻已經無棋可走，這盤成了逼和。'
         : '對手沒被將軍，卻已經無棋可走，這盤成了逼和。'
     }
-    if (reason === 'insufficient-material' || reason === 'fifty-move' || reason === 'threefold') {
-      return DRAW_BLURB[reason]
+    if (reason === 'checkmate' || reason === 'resignation') {
+      throw new RangeError(`outcomeBlurb: 和局不會因 ${reason} 結束`)
     }
-    return '勢均力敵的一盤，各有所守。'
+    return DRAW_BLURB[reason]
+  }
+  if (reason !== 'checkmate' && reason !== 'resignation') {
+    throw new RangeError(`outcomeBlurb: 分出勝負的對局不會因 ${reason} 結束`)
   }
   const playerWon = (terminal.result === '1-0') === (playerColor === 'white')
-  if (playerWon) {
-    if (reason === 'checkmate') return '將殺成立了。'
-    if (reason === 'resignation') return '對手投降了，這盤你掌握得很好。'
-    return '穩穩拿下這一盤。'
-  }
-  // 落敗三句不再指向「再來一盤」——主按鈕已改成賽後檢討，文案催下一局會跟版面打架。
-  if (reason === 'checkmate') return '被將死了。我們回去看看它是從哪裡開始的。'
-  if (reason === 'resignation') return '這盤先投降了。輸贏都是練習的一部分。'
-  return '這盤輸了。'
+  // 不輕易讚美、陳述結果（persona-neve.md）。落敗句指向回顧，不催下一局——主按鈕是賽後檢討。
+  return (playerWon ? WIN_BLURB : LOSS_BLURB)[reason]
 }
