@@ -470,30 +470,41 @@ function prev(): void {
 .coach-scroll::-webkit-scrollbar {
   display: none;
 }
-/* 完成收尾卡入場：opacity + translateY + scale 彈出（spring 曲線，落定感）。 */
+/* 完成收尾卡入場：250ms ease-settle，只動 opacity + translateY、不回彈（keyframes 無法用 utility 表達）。 */
 @keyframes lesson-complete-in {
-  from { opacity: 0; transform: translateY(14px) scale(0.95); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 .lesson-complete {
-  animation: lesson-complete-in 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: lesson-complete-in 250ms var(--ease-settle) both;
 }
 @media (prefers-reduced-motion: reduce) {
   .lesson-complete {
     animation: none;
   }
 }
+/* 提示鈕光圈：靜態光圈畫在 ::after，動畫只動 opacity（box-shadow 動畫禁止；偽元素無法用 utility 表達）。 */
 @keyframes lightbulb-glow {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(201, 135, 46, 0.0); }
-  50%      { box-shadow: 0 0 0 4px rgba(201, 135, 46, 0.45); }
+  0%, 100% { opacity: 0; }
+  50%      { opacity: 1; }
 }
 .lightbulb-glow {
+  position: relative;
+}
+.lightbulb-glow::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-hint) 45%, transparent);
+  opacity: 0;
+  pointer-events: none;
   animation: lightbulb-glow 1.1s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .lightbulb-glow {
+  .lightbulb-glow::after {
     animation: none;
-    box-shadow: 0 0 0 3px rgba(201, 135, 46, 0.5);
+    opacity: 1;
   }
 }
 </style>

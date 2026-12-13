@@ -412,14 +412,15 @@
   border-radius: 999px;
   background: var(--color-gold);
   transform: translate(-50%, -50%);
-  animation: ink-fleck ease-in-out infinite;
+  opacity: 0.42;
+  animation: ink-fleck 300ms var(--ease-settle) both; /* 進場淡入一次後靜止 */
 }
 @keyframes ink-fleck {
-  0%, 100% { opacity: 0.22; transform: translate(-50%, -50%) scale(0.8); }
-  50%      { opacity: 0.65; transform: translate(-50%, -50%) scale(1.12); }
+  from { opacity: 0; }
+  to   { opacity: 0.42; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ink-fleck { animation: none; opacity: 0.42; }
+  .ink-fleck { animation: none; }
 }
 
 /* ============================================================

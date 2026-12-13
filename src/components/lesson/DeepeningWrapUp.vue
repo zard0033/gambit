@@ -87,15 +87,16 @@ function onWrapKeydown(e: KeyboardEvent): void {
 </template>
 
 <style scoped>
-/* 收尾卡入場：fade + 微升 + scale（落定感），尊重 reduced-motion。 */
-.wrap-fade-enter-active { transition: opacity 0.25s ease; }
+/* 收尾卡入場：遮罩 200ms 淡入、卡片 250ms ease-settle（opacity + translateY、不回彈），尊重 reduced-motion。
+   Vue Transition 的 enter class 與卡片 keyframes 無法用 utility 表達。 */
+.wrap-fade-enter-active { transition: opacity 200ms var(--ease-settle); }
 .wrap-fade-enter-from { opacity: 0; }
 .wrap-fade-enter-active .wrap-card {
-  animation: wrap-card-in 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: wrap-card-in 250ms var(--ease-settle) both;
 }
 @keyframes wrap-card-in {
-  from { opacity: 0; transform: translateY(12px) scale(0.96); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 @media (prefers-reduced-motion: reduce) {
   .wrap-fade-enter-active, .wrap-fade-enter-active .wrap-card { transition: none; animation: none; }

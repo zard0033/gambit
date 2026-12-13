@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 金墨飛濺 (InkSplatter) — scattered gold flecks that slowly "breathe", for reward / arrival /
+ * 金墨飛濺 (InkSplatter) — scattered gold flecks (fade in once, then static), for reward / arrival /
  * celebration moments (brand gold). Shared 墨韻 primitive. Deterministic pseudo-random (stable
  * per seed), edge-biased ring so the centre (medallion / text) stays clear. Absolutely positioned
  * — the parent must be `position: relative` and give foreground content a higher stacking order.
@@ -27,8 +27,6 @@ const flecks = computed(() =>
       x: 50 + Math.cos(ang) * rad,
       y: 50 + Math.sin(ang) * rad,
       size: 1.8 + frac(i * 3.1) * 2.6,
-      dur: 4.5 + frac(i * 2.3) * 3.5,
-      del: frac(i * 1.13) * 4,
     }
   }),
 )
@@ -44,8 +42,6 @@ const flecks = computed(() =>
         left: f.x + '%',
         top: f.y + '%',
         '--s': f.size.toFixed(1) + 'px',
-        animationDuration: f.dur.toFixed(1) + 's',
-        animationDelay: f.del.toFixed(1) + 's',
       }"
     />
   </div>
