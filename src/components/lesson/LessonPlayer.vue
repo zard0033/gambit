@@ -5,9 +5,9 @@
  * (hint / reveal / retry / prev / next), the coach typewriter bubble, and the finished
  * transition. Caller-specific bits — guard, progress write, back target, the wrap-up card and
  * its footer actions — stay in the thin wrapper view and arrive via props / slots:
- *   - props: steps / title / playerColor / scenario / backTo / backLabel
+ *   - props: steps / title / subtitle / playerColor / scenario / backTo / backLabel
  *   - emit:  complete  (fired once when the player taps the final 完成 button)
- *   - slots: #note (above the board), #completion-card, #completion-actions
+ *   - slots: #completion-card, #completion-actions
  */
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
@@ -15,19 +15,18 @@ import { ArrowLeft, ArrowRight, RotateCw, Lightbulb, Check, X } from 'lucide-vue
 import ChessBoard from '@/components/chess-board.vue'
 import MoveAnnotationDisplay from '@/components/move-annotation-display.vue'
 import { Button } from '@/components/ui/button'
-import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert'
-import { COACH } from '@/types/lesson'
-import { NeveAvatar } from '@/components/ui/gambit'
+import { TaskTopRow, WoodFrame, NeveDialog } from '@/components/ui/gambit'
 import type { LessonStep } from '@/types/lesson'
 import type { Annotation } from '@/modules/move-annotation/annotation-types'
 import type { MoveMadePayload } from '@/composables/use-chess-board'
 import type { Rect } from '@/utils/board-geometry'
-import { useBoardFit } from '@/composables/use-board-fit'
 
 const props = withDefaults(
   defineProps<{
     steps: LessonStep[]
     title: string
+    /** 頂列標題下的一行副標（課程給「第一章 · 章名」；深化不給）。 */
+    subtitle?: string
     playerColor?: 'white' | 'black'
     scenario?: string
     backTo: string
@@ -37,7 +36,7 @@ const props = withDefaults(
      *  @complete — 深化頁 uses this for its essence wrap-up popup. */
     completionMode?: 'inline' | 'overlay'
   }>(),
-  { playerColor: 'white', scenario: undefined, completionMode: 'inline' },
+  { subtitle: undefined, playerColor: 'white', scenario: undefined, completionMode: 'inline' },
 )
 
 // `complete` reports whether the player finished without ANY aid (no wrong move / hint / reveal) —
@@ -45,6 +44,12 @@ const props = withDefaults(
 const emit = defineEmits<{ complete: [unaided: boolean] }>()
 
 const router = useRouter()
+
+// 返回用 replace（同 1a 的 PlayView／MemoryView）：瀏覽器上一頁不會再回到已離開的任務頁，
+// 也不依賴 iOS standalone 空堆疊時靜默失效的 history.back()。落點由呼叫端依來源決定。
+function goBack(): void {
+  void router.replace(props.backTo)
+}
 
 const playerColor = computed<'white' | 'black'>(() => props.playerColor ?? 'white')
 
@@ -96,8 +101,6 @@ const board = ref<{
   rejectMove: (payload: MoveMadePayload, stillValid: () => boolean) => Promise<void>
   reapplyFen: () => void
 } | null>(null)
-const boardFit = ref<HTMLElement | null>(null)
-useBoardFit(boardFit)
 const geomTick = ref(0)
 const boardEl = computed<HTMLElement | null>(() => {
   void geomTick.value
@@ -235,6 +238,12 @@ watch(
 // 課末不跳彈窗：最後一步按「完成」才就地切成收尾。必須由使用者明確觸發——不能在「走到最後一步」自動完成，
 // 否則敘述型 5/5 會被秒跳過（4/5 走對就快轉）。
 const finished = ref(false) // inline mode only: swaps the bubble to the wrap-up card
+
+// 對話框欄：作答中貼著棋盤（桌機與盤等高、w-80）；完成後棋盤收起，收尾卡置中、桌機放寬到 w-104。
+const DIALOG_COL_CLASS = {
+  playing: 'items-start md:w-80 md:self-stretch',
+  finished: 'items-center md:w-104',
+} as const
 let _completed = false
 function complete(): void {
   if (_completed) return
@@ -258,165 +267,127 @@ function prev(): void {
 
 <template>
   <div class="flex h-dvh flex-col bg-surface-deep text-ink-on-deep">
-    <!-- 整頁錨進 deep-jade，棋盤浮在 jade 上聚焦；課文收進底部暖色教練氣泡。
-         固定視口高 flex column：header / 棋盤(shrink-0) / 氣泡(flex-1 自捲) / CTA(shrink-0 固定底)。
+    <!-- 任務頁骨架（同 1a 的 PlayView）：頂列 → 木盤 → Neve 對話框；桌機（≥md）左盤右框、兩欄同高。
+         固定視口高 flex column：對話框內文自捲、動作列釘在對話框底，按鈕永遠可見。
          註解放在根元素裡：放在 template 根層會讓元件變成多根節點，route 的 out-in Transition 在 dev 下整頁空白。 -->
+    <TaskTopRow :title="title" :subtitle="subtitle" :back-label="backLabel" @back="goBack" />
 
-    <!-- Header: back + title -->
-    <header class="flex shrink-0 items-center gap-3 px-4 pb-2 pt-[calc(0.625rem+env(safe-area-inset-top))]">
-      <button
-        type="button"
-        :aria-label="backLabel"
-        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-white/8 text-ink-on-deep transition-colors hover:bg-white/[0.14] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold active:scale-95"
-        @click="router.push(backTo)"
-      ><ArrowLeft :size="20" :stroke-width="1.8" /></button>
-      <h1 class="flex-1 truncate font-display text-lg font-bold text-ink-on-deep" tabindex="-1">{{ title }}</h1>
-    </header>
-
-    <!-- Caller-supplied note (e.g. a quiet context line above the board) -->
-    <slot name="note" />
-
-    <!-- Content: board (fixed) on mobile stacked, side-by-side on desktop -->
-    <div class="flex min-h-0 flex-1 flex-col lg:mx-auto lg:w-full lg:max-w-5xl lg:flex-row lg:items-start lg:gap-6 lg:px-4 lg:py-2" :class="{ 'lg:justify-center': finished }">
-
-      <!-- Board floats on jade; capped so the coach bubble keeps room on the first screen.
-           Padding/size live on the OUTER box; the inner `relative` box hugs the board so the
-           annotation overlay (absolute inset-0) aligns with the squares. -->
-      <div v-if="!finished" class="mx-auto w-full shrink-0 px-4 pt-1 lg:mx-0 lg:min-w-0 lg:max-w-none lg:flex-1 lg:self-start lg:px-0 lg:pt-1">
-        <!-- wooden tray：棋盤木框（與試煉／對局同款木盤） -->
-        <div class="rounded-[12px] bg-[linear-gradient(160deg,#6f4b30,#523722)] p-3 ring-1 ring-black/30 shadow-[0_12px_32px_rgba(10,30,24,0.45),inset_0_1px_0_rgba(255,228,194,0.20),inset_0_-2px_6px_rgba(0,0,0,0.38)]">
-        <div ref="boardFit" class="relative board-fit">
-        <ChessBoard
-          ref="board"
-          :fen="currentStep?.fen ?? ''"
-          :player-color="playerColor"
-          :disabled="boardDisabled"
-          :coordinates="true"
-          @move-made="handleMove"
-        />
-
-        <!-- Blue answer arrow / highlights -->
-        <MoveAnnotationDisplay
-          v-if="boardEl"
-          :annotations="annotations"
-          :evaluation="null"
-          :square-to-rect="squareToRect"
-          :board-ref="boardEl"
-          :board-size-px="boardSizePx"
-          :shaft-scale="0.5"
-        />
-
-        <!-- Wrong-move square tint (no arrow) -->
-        <svg
-          v-if="wrongGeom"
-          class="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
-          aria-hidden="true"
-        >
-          <rect
-            :x="wrongGeom.from.x" :y="wrongGeom.from.y"
-            :width="wrongGeom.from.width" :height="wrongGeom.from.height"
-            fill="var(--color-danger)" opacity="0.18"
+    <div class="flex min-h-0 flex-1 flex-col md:m-auto md:flex-none md:flex-row md:gap-6 md:p-6">
+      <!-- 棋盤寬度只用寬度公式設上限（PlayView 同一套）：手機另扣掉「頂列＋對話框最小高度」(21rem：
+           頂列 3.5＋上下間距 1.5＋對話框 16＝名牌列 54px、三行文楷 96px、內距與動作列約 106px)，
+           矮螢幕盤跟著縮、不小於 15rem。≥sm 下限 23.5rem（chess-board.vue 在 sm 以上自帶 min-w 352px）。
+           不用 max-w 依高度硬縮（technical-preferences 棋盤護欄）。 -->
+      <div
+        v-if="!finished"
+        class="mx-auto w-[max(15rem,min(100vw_-_2rem,28rem,100dvh_-_21rem))] shrink-0 sm:w-[max(23.5rem,min(100vw_-_2rem,28rem,100dvh_-_21rem))] md:mx-0 md:w-[max(23.5rem,min(74vh,100vw_-_26rem,56rem))]"
+      >
+        <!-- 標註層、走錯色塊與 ✓／✗ 角標都是 absolute，貼著 WoodFrame 內層的 relative board-fit。 -->
+        <WoodFrame surface="deep">
+          <ChessBoard
+            ref="board"
+            :fen="currentStep?.fen ?? ''"
+            :player-color="playerColor"
+            :disabled="boardDisabled"
+            :coordinates="true"
+            @move-made="handleMove"
           />
-          <rect
-            :x="wrongGeom.to.x" :y="wrongGeom.to.y"
-            :width="wrongGeom.to.width" :height="wrongGeom.to.height"
-            fill="var(--color-danger)" opacity="0.32"
-          />
-        </svg>
 
-        <!-- Corner badges: ✗ wrong / ✓ correct -->
-        <div
-          v-if="wrongBadge"
-          class="pointer-events-none absolute z-10 flex items-center justify-center rounded-full bg-danger text-danger-fg shadow-button"
-          :style="{ left: `${wrongBadge.left}px`, top: `${wrongBadge.top}px`, width: `${wrongBadge.size}px`, height: `${wrongBadge.size}px` }"
-          aria-hidden="true"
-        ><X :size="wrongBadge.size * 0.62" :stroke-width="3" /></div>
-        <div
-          v-if="correctBadge"
-          class="pointer-events-none absolute z-10 flex items-center justify-center rounded-full bg-success text-success-fg shadow-button"
-          :style="{ left: `${correctBadge.left}px`, top: `${correctBadge.top}px`, width: `${correctBadge.size}px`, height: `${correctBadge.size}px` }"
-          aria-hidden="true"
-        ><Check :size="correctBadge.size * 0.62" :stroke-width="3" /></div>
-        </div>
-        </div>
+          <!-- Blue answer arrow / highlights -->
+          <MoveAnnotationDisplay
+            v-if="boardEl"
+            :annotations="annotations"
+            :evaluation="null"
+            :square-to-rect="squareToRect"
+            :board-ref="boardEl"
+            :board-size-px="boardSizePx"
+            :shaft-scale="0.5"
+          />
+
+          <!-- Wrong-move square tint (no arrow) -->
+          <svg
+            v-if="wrongGeom"
+            class="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+            aria-hidden="true"
+          >
+            <rect
+              :x="wrongGeom.from.x" :y="wrongGeom.from.y"
+              :width="wrongGeom.from.width" :height="wrongGeom.from.height"
+              fill="var(--color-danger)" opacity="0.18"
+            />
+            <rect
+              :x="wrongGeom.to.x" :y="wrongGeom.to.y"
+              :width="wrongGeom.to.width" :height="wrongGeom.to.height"
+              fill="var(--color-danger)" opacity="0.32"
+            />
+          </svg>
+
+          <!-- Corner badges: ✗ wrong / ✓ correct -->
+          <div
+            v-if="wrongBadge"
+            class="pointer-events-none absolute z-10 flex items-center justify-center rounded-full bg-danger text-danger-fg shadow-button"
+            :style="{ left: `${wrongBadge.left}px`, top: `${wrongBadge.top}px`, width: `${wrongBadge.size}px`, height: `${wrongBadge.size}px` }"
+            aria-hidden="true"
+          ><X :size="wrongBadge.size * 0.62" :stroke-width="3" /></div>
+          <div
+            v-if="correctBadge"
+            class="pointer-events-none absolute z-10 flex items-center justify-center rounded-full bg-success text-success-fg shadow-button"
+            :style="{ left: `${correctBadge.left}px`, top: `${correctBadge.top}px`, width: `${correctBadge.size}px`, height: `${correctBadge.size}px` }"
+            aria-hidden="true"
+          ><Check :size="correctBadge.size * 0.62" :stroke-width="3" /></div>
+        </WoodFrame>
       </div>
 
-      <!-- Coach bubble:暖色對話框浮在 jade。氣泡自身 flex column——上半教練文字可捲、下半動作列釘在
-           氣泡底（手機/桌機統一，按鈕永遠可見）。底部 safe-area 留白防 iPhone 圓角吃按鈕。 -->
-      <div class="flex min-h-0 flex-1 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 lg:w-104 lg:flex-none lg:px-0 lg:pb-0 lg:pt-0" :class="finished ? 'items-center' : 'items-start'">
-        <div
-          class="flex max-h-full min-h-0 min-w-0 flex-1 flex-col rounded-[18px] bg-surface-card shadow-[0_6px_20px_rgba(8,24,18,0.28)]"
-        >
-          <!-- 釘頂 header：頭像 + Neve + 步數，捲動時永遠可見（完成頁不需要，收起） -->
-          <div v-if="!finished" class="flex shrink-0 items-center justify-between gap-2 px-4 pb-2.5 pt-3.5 font-sans text-xs font-medium text-ink-muted">
-            <span class="flex items-center gap-2">
-              <NeveAvatar size="md" surface="cream" />
-              <span class="text-sm text-ink">{{ COACH.name }}</span>
-            </span>
-            <span class="shrink-0 font-num text-ink-faint">{{ stepIndex + 1 }} / {{ steps.length }}</span>
-          </div>
-          <!-- 可捲教練內容（捲軸隱藏，靠 footer 上緣漸層暗示） -->
-          <div ref="coachScroll" class="coach-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-4" :class="{ 'flex flex-col justify-center': finished }">
-            <!-- Scenario (step 0 only) -->
+      <!-- 對話框欄。手機：填滿棋盤下方的高度，框貼內容高、最高到欄底（內文自捲）。
+           桌機：框絕對定位填滿這一欄，欄高跟著棋盤，所以框與盤等高。
+           完成後棋盤收起，這一欄換成收尾卡、置中。 -->
+      <div
+        class="relative flex min-h-0 flex-1 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:flex-none md:p-0"
+        :class="DIALOG_COL_CLASS[finished ? 'finished' : 'playing']"
+      >
+        <NeveDialog v-if="!finished" tone="light" class="flex max-h-full min-h-0 min-w-0 flex-1 flex-col md:absolute md:inset-0">
+          <template #nav>
+            <span class="font-num text-label text-ink-muted" data-testid="lesson-step-count">{{ stepIndex + 1 }} / {{ steps.length }}</span>
+          </template>
+
+          <!-- 可捲的內文（捲軸隱藏，靠動作列上緣漸層暗示）。Neve 說的話一律文楷，用段落間距分開；
+               對錯的視覺訊號交給棋盤上的 ✓／✗ 角標與走錯色塊。 -->
+          <div ref="coachScroll" class="coach-scroll min-h-0 flex-1 overflow-y-auto pb-3">
             <p
-              v-if="stepIndex === 0 && scenario && !finished"
-              class="mb-3 border-l-2 border-primary/40 pl-3 font-lesson text-[15px] leading-relaxed text-ink-muted"
+              v-if="stepIndex === 0 && scenario"
+              class="mb-3 font-lesson text-base leading-loose text-ink"
             >{{ scenario }}</p>
 
-            <!-- Step narration：直接顯示（不再逐字打字機）。完成後棋盤與敘述都收起，只留收尾卡。
-                 層級與判斷場氣泡同構：主文 font-lesson、行動引導收成小字尾（見下方輪到你了行）。 -->
-            <p
-              v-if="!finished"
-              class="font-lesson text-base leading-loose text-ink"
-            >{{ currentStep?.text }}</p>
+            <p class="font-lesson text-base leading-loose text-ink">{{ currentStep?.text }}</p>
 
-            <!-- Wrong-move feedback (按鈕在下方釘底動作列) -->
-            <Alert v-if="wrongMove" variant="danger" class="mt-3">
-              <AlertTitle class="text-danger">這一步不是答案</AlertTitle>
-              <AlertDescription v-if="trapNote" class="text-ink">{{ trapNote }}</AlertDescription>
-              <AlertDescription v-else-if="currentStep?.hint" class="text-ink">{{ currentStep.hint }}</AlertDescription>
-              <p v-if="answerRevealed" class="mt-2 text-sm text-hint">
+            <!-- 走錯（按鈕在下方釘底動作列） -->
+            <template v-if="wrongMove">
+              <p class="mt-3 font-lesson text-base leading-loose text-ink" data-testid="lesson-wrong-note">這一步不是答案。{{ trapNote ?? currentStep?.hint ?? '' }}</p>
+              <p v-if="answerRevealed" class="mt-2 font-sans text-label text-ink-muted">
                 答案箭頭已畫在棋盤上——點「重試」後照著走。
               </p>
-            </Alert>
+            </template>
 
-            <!-- Hint text -->
-            <div v-else-if="isInteractive && !solved" class="mt-3">
-              <p class="mb-2 font-sans text-base leading-relaxed text-ink-muted">你執<span class="font-bold text-ink-muted">{{ turnLabel }}</span>，在棋盤上走一步。</p>
+            <template v-else-if="isInteractive && !solved">
+              <p class="mt-3 font-sans text-base leading-relaxed text-ink-muted">你執<span class="font-bold">{{ turnLabel }}</span>，在棋盤上走一步。</p>
               <!-- 軟引導：走了合理但非本課的一步（如 e4 課走 d4），溫和帶回、不算錯 -->
-              <Alert v-if="gentleNote" variant="hint" class="mb-2">
-                <AlertDescription class="text-hint-fg">{{ gentleNote }}</AlertDescription>
-              </Alert>
-              <Alert v-if="hintShown" variant="hint">
-                <AlertDescription class="text-hint-fg">{{ currentStep?.hint }}</AlertDescription>
-                <p v-if="answerRevealed" class="mt-2 text-sm text-hint">答案已畫在棋盤上——照著箭頭走走看。</p>
-              </Alert>
-            </div>
+              <p v-if="gentleNote" class="mt-3 font-lesson text-base leading-loose text-ink">{{ gentleNote }}</p>
+              <template v-if="hintShown">
+                <p class="mt-3 font-lesson text-base leading-loose text-ink">{{ currentStep?.hint }}</p>
+                <p v-if="answerRevealed" class="mt-2 font-sans text-label text-ink-muted">答案已畫在棋盤上——照著箭頭走走看。</p>
+              </template>
+            </template>
 
-            <!-- Success（完成後由收尾卡接手，不再並存） -->
-            <Alert v-if="solved && currentStep?.successText && !finished" variant="success" class="mt-3">
-              <AlertDescription class="text-success">{{ currentStep.successText }}</AlertDescription>
-            </Alert>
-
-            <!-- 課末收尾卡：內容由 caller 提供（入門課＝證書；深化頁＝平靜回望）。 -->
-            <div v-if="finished" class="lesson-complete flex flex-col items-center py-5 text-center">
-              <slot name="completion-card" />
-            </div>
+            <p v-if="solved && currentStep?.successText" class="mt-3 font-lesson text-base leading-loose text-ink">{{ currentStep.successText }}</p>
           </div>
 
-          <!-- 動作列：釘在氣泡底，永遠可見。上緣分隔線 + 漸層（暗示上方教練文字可捲）。 -->
-          <div class="relative shrink-0 border-t border-line-subtle px-4 py-3 before:pointer-events-none before:absolute before:inset-x-0 before:-top-5 before:h-5 before:bg-linear-to-t before:from-surface-card before:to-transparent">
+          <!-- 動作列：釘在對話框底，永遠可見。上緣分隔線 + 漸層（暗示上方內文可捲）。 -->
+          <div class="relative shrink-0 border-t border-line-subtle pt-3 before:pointer-events-none before:absolute before:inset-x-0 before:-top-5 before:h-5 before:bg-linear-to-t before:from-surface-card before:to-transparent">
             <div class="flex items-center gap-2">
-              <!-- 課末收尾：footer 動作列由 caller 提供 -->
-              <template v-if="finished">
-                <slot name="completion-actions" />
-              </template>
-
               <!-- 走錯：只留 揭曉答案 + 重試（重試靠右為主行動），不顯示上一步／下一步 -->
-              <template v-else-if="wrongMove">
+              <template v-if="wrongMove">
                 <div class="flex-1" />
                 <Button v-if="!answerRevealed" variant="secondary" size="sm" class="text-sm" @click="answerRevealed = true; usedAidThisSession = true">揭曉答案</Button>
-                <Button variant="danger" size="sm" class="text-sm" @click="retry"><RotateCw :size="15" :stroke-width="1.8" /> 重試</Button>
+                <Button variant="secondary" size="sm" class="text-sm" data-testid="lesson-retry" @click="retry"><RotateCw :size="15" :stroke-width="1.8" /> 重試</Button>
               </template>
 
               <template v-else>
@@ -442,7 +413,6 @@ function prev(): void {
 
                 <div class="flex-1" />
 
-                <!-- prev / next（最後一步走完即進收尾分支，這裡不再有「完成」） -->
                 <Button
                   v-if="stepIndex > 0"
                   variant="secondary"
@@ -459,11 +429,30 @@ function prev(): void {
                 <Button
                   v-else
                   size="sm" class="text-sm"
-                  variant="gold"
+                  variant="default"
                   :disabled="!canAdvance"
                   @click="complete"
                 ><Check :size="16" :stroke-width="1.8" /> 完成</Button>
               </template>
+            </div>
+          </div>
+        </NeveDialog>
+
+        <!-- 課末收尾卡：不是 Neve 在說話，所以不用 NeveDialog、沒有名牌；外框與對話框同款。
+             內容與動作由 caller 提供（入門課＝證書；深化頁走 overlay，不會到這裡）。 -->
+        <div
+          v-else
+          class="flex max-h-full min-h-0 min-w-0 flex-1 flex-col rounded-card bg-surface-card p-3.75 text-ink shadow-on-deep"
+          data-testid="lesson-finish-card"
+        >
+          <div ref="coachScroll" class="coach-scroll flex min-h-0 flex-1 flex-col justify-center overflow-y-auto">
+            <div class="lesson-complete flex flex-col items-center py-5 text-center">
+              <slot name="completion-card" />
+            </div>
+          </div>
+          <div class="relative shrink-0 border-t border-line-subtle pt-3 before:pointer-events-none before:absolute before:inset-x-0 before:-top-5 before:h-5 before:bg-linear-to-t before:from-surface-card before:to-transparent">
+            <div class="flex items-center gap-2">
+              <slot name="completion-actions" />
             </div>
           </div>
         </div>

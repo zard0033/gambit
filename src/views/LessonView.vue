@@ -8,12 +8,17 @@ import { getLessonById, lessons } from '@/data/lessons'
 import { LESSON_TIER_LABELS, LESSON_TIER_PIECES as TIER_PIECE, LESSON_TIER_NUMERALS as TIER_NUM } from '@/types/lesson'
 import { ChapterBadge, InkBrush, InkSplatter } from '@/components/ui/gambit'
 import { useLessonProgressStore } from '@/stores/lesson-progress'
+import { resolveTaskBack } from '@/utils/task-back'
 
 const route = useRoute()
 const router = useRouter()
 const progress = useLessonProgressStore()
 
 const lesson = getLessonById(route.params.lessonId as string)
+
+// 返回落點依來源：從首頁「繼續學習」進來就回首頁；從課程清單進來、或冷啟動直接開網址，回課程清單。
+// 「繼續下一課」用 replace，會保留原本的 back，所以連上好幾課之後返回仍回到最初的入口。
+const backTo = resolveTaskBack(router.options.history.state.back, ['/'], '/learn')
 
 // Guard: unknown or still-locked lesson → back to the catalog.
 if (!lesson || !progress.isUnlocked(lesson)) {
@@ -32,7 +37,7 @@ const nextLesson = computed(() => {
 })
 
 function goToNextLesson(): void {
-  if (nextLesson.value) router.push(`/learn/${nextLesson.value.id}`)
+  if (nextLesson.value) void router.replace(`/learn/${nextLesson.value.id}`)
 }
 </script>
 
@@ -41,9 +46,10 @@ function goToNextLesson(): void {
     v-if="lesson"
     :steps="lesson.steps"
     :title="lesson.title"
+    :subtitle="`第${TIER_NUM[lesson.tier]}章 · ${LESSON_TIER_LABELS[lesson.tier]}`"
     :player-color="lesson.playerColor"
     :scenario="lesson.scenario"
-    back-to="/learn"
+    :back-to="backTo"
     back-label="返回課程清單"
     @complete="onComplete"
   >
@@ -53,7 +59,7 @@ function goToNextLesson(): void {
         <!-- 金墨飛濺：reward 時刻慶祝襯底（環狀避中心、-z-10 不搶勳章與文字）-->
         <InkSplatter class="-z-10" :count="26" :seed="4" />
         <!-- M2: 章節脈絡小標 -->
-        <p class="mb-4 font-sans text-[10px] font-bold uppercase tracking-[0.14em] text-ink-muted">
+        <p class="mb-4 font-sans text-label font-bold uppercase tracking-[0.14em] text-ink-muted">
           第{{ TIER_NUM[lesson.tier] }}章 · {{ LESSON_TIER_LABELS[lesson.tier] }}
         </p>
 
@@ -66,17 +72,17 @@ function goToNextLesson(): void {
 
         <!-- H1: 金邊勳章（章節棋子 + 綠色完成角標） -->
         <div class="relative">
-          <div class="rounded-full shadow-[0_0_0_5px_rgba(248,181,0,0.18),0_0_28px_rgba(248,181,0,0.2)]">
+          <div class="rounded-full shadow-reward-glow">
             <ChapterBadge :piece="TIER_PIECE[lesson.tier]" :size="96" />
           </div>
           <span
-            class="absolute -bottom-0.5 -right-0.5 flex h-8 w-8 items-center justify-center rounded-full bg-success text-success-fg shadow-[0_2px_8px_rgba(0,0,0,0.18)] ring-2 ring-surface-card"
+            class="absolute -bottom-0.5 -right-0.5 flex h-8 w-8 items-center justify-center rounded-full bg-success text-success-fg shadow-button ring-2 ring-surface-card"
             aria-hidden="true"
           ><Check :size="15" :stroke-width="2.5" /></span>
         </div>
 
         <!-- H2: 認定標語 + 課程名稱 -->
-        <p class="mt-3 font-sans text-[11px] font-bold uppercase tracking-[0.14em] text-ink-muted">
+        <p class="mt-3 font-sans text-label font-bold uppercase tracking-[0.14em] text-ink-muted">
           · 課程完成 ·
         </p>
         <p class="mt-1 font-display text-xl font-bold text-ink">{{ lesson.title }}</p>
@@ -93,11 +99,11 @@ function goToNextLesson(): void {
         </div>
 
         <!-- L1: 本課重點（置中純文字，不加框） -->
-        <p v-if="lesson.summary" class="w-full px-2 text-center font-lesson text-[15px] leading-relaxed text-ink-muted">{{ lesson.summary }}</p>
+        <p v-if="lesson.summary" class="w-full px-2 text-center font-lesson text-base leading-relaxed text-ink-muted">{{ lesson.summary }}</p>
       </div>
     </template>
 
-    <!-- 課末收尾：金色主按鈕獨佔一行，次要動作改 secondary -->
+    <!-- 課末收尾：主按鈕深青（金色只給 focus／reward），次要動作 secondary。都用 replace：上一頁不回到已完成的課。 -->
     <template #completion-actions>
       <div class="flex w-full gap-2">
         <Button
@@ -105,13 +111,13 @@ function goToNextLesson(): void {
           variant="secondary"
           class="flex-1 justify-center text-sm"
           data-testid="lesson-completion-return"
-          @click="router.push('/learn')"
+          @click="router.replace('/learn')"
         >回課程列表</Button>
         <Button
-          variant="gold"
+          variant="default"
           class="flex-1 justify-center text-sm"
           data-testid="lesson-completion-next"
-          @click="nextLesson ? goToNextLesson() : router.push('/learn')"
+          @click="nextLesson ? goToNextLesson() : router.replace('/learn')"
         >{{ nextLesson ? '繼續下一課' : '回課程列表' }} <ArrowRight :size="16" :stroke-width="1.8" /></Button>
       </div>
     </template>

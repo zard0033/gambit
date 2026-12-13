@@ -123,6 +123,8 @@
     0 10px 24px rgba(61, 34, 16, 0.2), inset 0 1px 0 rgba(255, 228, 194, 0.2),
     inset 0 -2px 6px rgba(36, 18, 6, 0.45);
   --shadow-paper: 0 0 0 1px rgba(24, 12, 4, 0.5), 0 12px 28px rgba(24, 12, 4, 0.55);
+  /* 課程完成的章節勳章外圈：金色當 reward indicator（合乎金色規則），值與 1b 之前寫死在 LessonView 的相同。 */
+  --shadow-reward-glow: 0 0 0 5px rgba(248, 181, 0, 0.18), 0 0 28px rgba(248, 181, 0, 0.2);
 
   --radius-btn: 0.5rem;
   --radius-card: 0.75rem;

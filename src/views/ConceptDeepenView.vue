@@ -48,8 +48,9 @@ function finishDeepening(unaided: boolean): void {
   showWrapUp.value = true
 }
 
+// replace：上一頁不回到已完成的深化頁（同 LessonPlayer 的返回鍵）。
 function closeWrapUp(): void {
-  router.push('/learn/concepts')
+  void router.replace('/learn/concepts')
 }
 </script>
 

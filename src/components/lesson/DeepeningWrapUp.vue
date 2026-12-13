@@ -58,11 +58,12 @@ function onWrapKeydown(e: KeyboardEvent): void {
       @keydown="onWrapKeydown"
       @click.self="emit('close')"
     >
+      <!-- 遮罩的 rgba（上方 bg-[rgba(8,24,18,0.55)]）暫留：遮罩 token 屬第 4 波「彈窗統一」的範圍，這一輪不碰。 -->
       <div
         data-testid="deepening-wrapup-completion"
-        class="wrap-card relative flex w-full max-w-sm flex-col items-center rounded-[18px] bg-surface-card px-6 py-7 text-center shadow-[0_12px_40px_rgba(8,24,18,0.4)]"
+        class="wrap-card relative flex w-full max-w-sm flex-col items-center rounded-[18px] bg-surface-card px-6 py-7 text-center shadow-on-deep"
       >
-        <p class="mb-2 font-sans text-[11px] font-bold uppercase tracking-[0.14em] text-ink-muted">· 深化完成 ·</p>
+        <p class="mb-2 font-sans text-label font-bold uppercase tracking-[0.14em] text-ink-muted">· 深化完成 ·</p>
         <p class="font-display text-xl font-bold text-ink">{{ title }}</p>
 
         <div class="my-4 flex w-full items-center gap-2 px-1" aria-hidden="true">
@@ -72,10 +73,10 @@ function onWrapKeydown(e: KeyboardEvent): void {
         </div>
 
         <!-- 精髓：這個戰術濃縮成一句，讓人離開前再回味一次 -->
-        <p class="w-full font-lesson text-[16px] leading-relaxed text-ink">{{ essence }}</p>
+        <p class="w-full font-lesson text-base leading-relaxed text-ink">{{ essence }}</p>
 
         <Button
-          variant="gold"
+          variant="default"
           class="mt-6 w-full justify-center text-sm"
           data-testid="deepening-wrapup-return"
           @click="emit('close')"

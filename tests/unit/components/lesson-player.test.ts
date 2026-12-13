@@ -10,7 +10,10 @@ import type { LessonStep } from '@/types/lesson'
 // LessonPlayer's `complete` emit reports `unaided` (no wrong move / hint / reveal anywhere in the run)
 // — the deepen wrap-up's "you saw it yourself" acknowledgment hinges on it. This pins that latch.
 
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+// Module-level so assertions can reach them; useRouter() is only called at mount time.
+const routerPush = vi.fn()
+const routerReplace = vi.fn()
+vi.mock('vue-router', () => ({ useRouter: () => ({ push: routerPush, replace: routerReplace }) }))
 
 // Stub the real board: emit move-made on demand + expose the methods LessonPlayer's board ref calls.
 // rejectMove runs the real rejectAfterMove so the soft-reject timing is exercised; only the final
@@ -37,6 +40,8 @@ vi.mock('@/components/chess-board.vue', () => ({
 
 beforeEach(() => {
   resetPosition.mockClear()
+  routerPush.mockClear()
+  routerReplace.mockClear()
 })
 
 /** A manually-resolved promise standing in for `animationDoneAt` (when the move lands). */
@@ -193,5 +198,47 @@ describe('LessonPlayer — soft reject waits for the move to land', () => {
 
     // Assert
     expect(resetPosition).not.toHaveBeenCalled()
+  })
+})
+
+// 1b 換骨架：TaskTopRow／WoodFrame／NeveDialog，回饋不再用 Alert、走錯不再配紅色實心「重試」。
+describe('LessonPlayer — task-page skeleton (wave 1b)', () => {
+  it('test_wrongMove_noAlertRole_retryIsNotDanger', async () => {
+    // Arrange
+    const wrapper = mountPlayer()
+
+    // Act
+    await solveCurrent(wrapper, { from: 'b1', to: 'b2' })
+
+    // Assert
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="lesson-wrong-note"]').text()).toBe('這一步不是答案。h0')
+    const retry = btn(wrapper, '重試')!
+    expect(retry.classes()).not.toContain('bg-danger')
+    expect(retry.classes()).toContain('bg-surface-card')
+  })
+
+  it('test_skeleton_sharedNameTagAndSingleWoodFrame', () => {
+    // Arrange / Act
+    const wrapper = mountPlayer()
+
+    // Assert
+    const names = wrapper.findAll('[data-testid="neve-name"]')
+    expect(names).toHaveLength(1)
+    expect(names[0].text()).toBe('Neve')
+    expect(wrapper.findAll('[data-testid="wood-frame"]')).toHaveLength(1)
+    expect(wrapper.findAll('[data-testid="neve-dialog"]')).toHaveLength(1)
+  })
+
+  it('test_backButton_replacesToBackTo', async () => {
+    // Arrange
+    const wrapper = mountPlayer()
+
+    // Act
+    await wrapper.find('[data-testid="task-top-row-back"]').trigger('click')
+
+    // Assert
+    expect(routerReplace).toHaveBeenCalledWith('/x')
+    expect(routerPush).not.toHaveBeenCalled()
   })
 })
