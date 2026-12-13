@@ -42,6 +42,7 @@ def app_chars() -> set[str]:
 def main() -> None:
     if len(sys.argv) != 2:
         sys.exit(__doc__)
+    sys.stdout.reconfigure(encoding="utf-8")  # Windows console defaults to cp950, which can't print ♕ etc.
     src_dir = pathlib.Path(sys.argv[1])
     wanted = {ord(ch) for ch in app_chars()}
     covered: set[int] | None = None
@@ -61,6 +62,9 @@ def main() -> None:
         options.flavor = "woff2"
         options.layout_features = ["*"]
         options.name_IDs = ["*"]
+        # Sarasa 1.0.44+ ships ttfautohint instructions; keeping them grows each subset ~55% (210→327 KB).
+        # The shipped subsets were always unhinted, so drop hinting to keep output independent of the source build.
+        options.hinting = False
         font = subset.load_font(str(source), options)
         subsetter = subset.Subsetter(options)
         subsetter.populate(unicodes=sorted(unicodes))
