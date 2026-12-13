@@ -3,7 +3,7 @@
 
 ## Priority Context
 <!-- ALWAYS loaded. Keep under 500 chars. Critical discoveries only. -->
-Epic: 全站視覺重構（2026-11-17 起）。第 1 波 1a 已 push；1b（課程、深化、判斷場換骨架＋1a 後續）七個 commit 只在本機、未 push——等 Eason 看 `design/demos/visual-redesign-2026-11/compare-1b/` 前後截圖、`motion-compare-1b.html`，並拍板同目錄 `decisions-1b.md` 的 P1–P4、P12、P13。拍板後才 push（照 Pre-Push Checklist），再開第 2 波（外框與首頁、轉場、按壓回饋）。
+Epic: 全站視覺重構（2026-11-17 起）。第 1 波 1a 已 push；1b 十個 commit 只在本機、未 push。P3／P4／P13 已拍板並施工；P1（判斷場對話框色）Eason 說「哪裡不太對」，要一起看 `compare-1b/after-judge-*` 找原因。push 前擬跑 impeccable 只出報告的全頁審查（待 Eason 點頭）。之後照 Pre-Push Checklist push，再開第 2 波。
 判斷訓練釐清（Q3 起）暫停中，待辦在 MANUAL。
 ⚠️ 動 engine 解析層：`handshake.ts` 寫死 `MultiPV 1` 且與 review 分析共用，勿污染分析。
 定位 SoT＝`production/positioning-v2-2026-08-02.md`。
