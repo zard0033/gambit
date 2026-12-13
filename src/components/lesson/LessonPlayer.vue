@@ -361,7 +361,7 @@ function prev(): void {
 
             <!-- 走錯（按鈕在下方釘底動作列） -->
             <template v-if="wrongMove">
-              <p class="mt-3 font-lesson text-base leading-loose text-ink" data-testid="lesson-wrong-note">這一步不是答案。{{ trapNote ?? currentStep?.hint ?? '' }}</p>
+              <p class="mt-3 font-lesson text-base leading-loose text-ink" data-testid="lesson-wrong-note">這一步不是答案。{{ trapNote || currentStep?.hint || '' }}</p>
               <p v-if="answerRevealed" class="mt-2 font-sans text-label text-ink-muted">
                 答案箭頭已畫在棋盤上——點「重試」後照著走。
               </p>
@@ -382,6 +382,7 @@ function prev(): void {
 
           <!-- 動作列：釘在對話框底，永遠可見。上緣分隔線 + 漸層（暗示上方內文可捲）。 -->
           <div class="relative shrink-0 border-t border-line-subtle pt-3 before:pointer-events-none before:absolute before:inset-x-0 before:-top-5 before:h-5 before:bg-linear-to-t before:from-surface-card before:to-transparent">
+            <!-- 提示＋上一步＋下一步同列時，桌機對話框內容寬只有 288px：按鈕用 px-3（不是 sm 預設的 px-4）才放得下。 -->
             <div class="flex items-center gap-2">
               <!-- 走錯：只留 揭曉答案 + 重試（重試靠右為主行動），不顯示上一步／下一步 -->
               <template v-if="wrongMove">
@@ -397,7 +398,7 @@ function prev(): void {
                     v-if="!hintShown"
                     variant="outline"
                     size="sm"
-                    class="border-hint-ring bg-hint-light text-sm text-hint-fg hover:bg-hint-ring"
+                    class="border-hint-ring bg-hint-light px-3 text-sm text-hint-fg hover:bg-hint-ring"
                     :class="{ 'lightbulb-glow': lightbulbGlowing }"
                     @click="hintShown = true; usedAidThisSession = true"
                   >
@@ -416,12 +417,12 @@ function prev(): void {
                 <Button
                   v-if="stepIndex > 0"
                   variant="secondary"
-                  size="sm" class="text-sm"
+                  size="sm" class="px-3 text-sm"
                   @click="prev"
                 ><ArrowLeft :size="15" :stroke-width="1.8" /> 上一步</Button>
                 <Button
                   v-if="!isLastStep"
-                  size="sm" class="text-sm"
+                  size="sm" class="px-3 text-sm"
                   variant="default"
                   :disabled="!canAdvance"
                   @click="next"

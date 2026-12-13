@@ -139,7 +139,8 @@ test('(g) 走一步後返回首頁，isGameInProgress 歸零', async ({ page }) 
 
   await page.getByTestId('task-top-row-back').click()
   await expect(page).toHaveURL('/')
-  expect(await inProgress()).toBe(false)
+  // out-in 轉場：網址換了之後舊頁還要淡出 200ms 才 unmount，所以要輪詢，不能只讀一次。
+  await expect.poll(inProgress).toBe(false)
 })
 
 test('(h) 繼續對局：記譜紙捲到最新一手', async ({ page }) => {

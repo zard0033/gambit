@@ -29,7 +29,7 @@ export const MISSED_ACK = '記下了。先看看其他盤。'
  * 「還有一手在等你」(without naming which) and reopens the missed board. `complete(unaided)` fires
  * once all boards are correct; unaided = no miss, no trap, no aid the whole way (drives epiphany).
  */
-import { ref, reactive, computed, onBeforeUnmount } from 'vue'
+import { ref, reactive, computed, nextTick, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowRight, ChevronLeft, ChevronRight, Ban } from 'lucide-vue-next'
 import RecognitionBoard from '@/components/lesson/RecognitionBoard.vue'
@@ -162,8 +162,12 @@ function onBubbleTouchEnd(e: TouchEvent): void {
 // board accepts input until「換我判斷」— the first board then goes active and takes the same 360ms
 // reapplyFen + resize path as boards 2/3 (RecognitionBoard's active watch).
 const showIntro = ref(true)
-function startJudging(): void {
+const promptEl = ref<HTMLElement | null>(null)
+async function startJudging(): Promise<void> {
   showIntro.value = false
+  // 按鈕被 v-if 拿掉，焦點會掉回 body；移到提問，鍵盤與讀屏使用者從這裡接著走。
+  await nextTick()
+  promptEl.value?.focus({ preventScroll: true })
 }
 </script>
 
@@ -267,7 +271,7 @@ function startJudging(): void {
 
             <!-- 未判定：主問（執色併提問一句）＋小字引導。 -->
             <template v-if="currentVerdict === 'pending'">
-              <p data-testid="recognition-prompt" class="font-lesson text-base leading-relaxed text-ink">
+              <p ref="promptEl" tabindex="-1" data-testid="recognition-prompt" class="font-lesson text-base leading-relaxed text-ink outline-none">
                 你執<span class="font-bold">{{ turnColor }}</span>，{{ set.prompt }}
               </p>
               <p class="mt-1 font-sans text-label text-ink-muted">有的話走出來，沒有的話就按「這裡沒有」。</p>

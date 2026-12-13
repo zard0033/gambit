@@ -50,7 +50,7 @@ function goToNextLesson(): void {
     :player-color="lesson.playerColor"
     :scenario="lesson.scenario"
     :back-to="backTo"
-    back-label="返回課程清單"
+    :back-label="backTo === '/' ? '返回首頁' : '返回課程清單'"
     @complete="onComplete"
   >
     <!-- 課末收尾：證書感設計——章節勳章 + 金線框 + 課程名稱 + 重點摘要 -->

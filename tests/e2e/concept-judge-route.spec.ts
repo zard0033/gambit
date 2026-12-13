@@ -120,6 +120,8 @@ test.describe('/learn/concept/:conceptId/judge — independent route', () => {
     await expect(page.getByTestId('recognition-intro')).toHaveText(FORK.intro)
     await page.getByTestId('recognition-start').click()
     await expect(page.getByTestId('recognition-prompt')).toBeVisible()
+    // 「換我判斷」被 v-if 拿掉後，焦點要落在提問上，不能掉回 body。
+    await expect(page.getByTestId('recognition-prompt')).toBeFocused()
   })
 
   test('unknown concept id redirects to the concept map (Calm rule guard)', async ({ page }) => {
@@ -244,10 +246,12 @@ test.describe('判斷場：盤點得動、回應不空、版面放得下', () =>
       await expect(page.getByTestId('recognition-feedback')).toHaveText(FORK_DECOY.trapText)
       await fits('走誘餌')
 
-      // 示範（兩步各 1300ms）走完後改按「這裡沒有」→ 判對；示範中盤是凍結的，按了不算。
-      await page.waitForTimeout(3000)
-      await page.getByTestId('recognition-empty').click()
-      await expect(page.getByTestId('recognition-feedback')).toHaveText(FORK_DECOY.emptyText)
+      // 示範（兩步各 1300ms）走完後改按「這裡沒有」→ 判對。示範中盤是凍結的、按了不算，所以重試到生效為止，
+      // 不用固定等待（機器慢時示範還沒播完會誤報紅）。
+      await expect(async () => {
+        await page.getByTestId('recognition-empty').click()
+        await expect(page.getByTestId('recognition-feedback')).toHaveText(FORK_DECOY.emptyText, { timeout: 500 })
+      }).toPass({ timeout: 8000 })
 
       // 第三盤（真盤）答對 → 整輪判完有漏看，回到第一盤並出現 missedHint
       await nextBoard(page)

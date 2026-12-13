@@ -125,7 +125,8 @@ describe('RecognitionGate — a real board declared empty is acknowledged, not b
 })
 
 describe('RecognitionGate — dialog and back', () => {
-  it('test_dialog_hasExactlyOneLiveRegion', async () => {
+  it('test_gateOwnLiveRegion_isOnlyNeveDialog', async () => {
+    // 盤被 stub 掉：這裡只驗 gate 自己沒有第二個 live region。真頁面上每盤 chess-board 另有自己的播報區。
     // Arrange
     const w = mountGate()
     await start(w)
