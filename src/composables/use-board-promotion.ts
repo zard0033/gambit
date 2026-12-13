@@ -31,7 +31,7 @@ export function useBoardPromotion(deps: {
   squareToRect: (square: string) => Rect | null
   // Pick<> — ref() 的 UnwrapRef 會剝掉 BoardApi 的 class 私有成員，完整型別對不上；只宣告實際用到的兩個方法
   getBoardApi: () => Pick<BoardApi, 'setConfig' | 'setPosition'> | null
-  getBoardRef: () => HTMLElement | null
+  getAnimationMs: () => number
   onMoveMade: () => void
   emitMove: (payload: MoveMadePayload) => void
 }): {
@@ -89,7 +89,7 @@ export function useBoardPromotion(deps: {
     // Sync chessground with the corrected position
     deps.getBoardApi()?.setPosition(fen)
 
-    const animationDoneAt = buildAnimationDoneAt(deps.getBoardRef())
+    const animationDoneAt = buildAnimationDoneAt(deps.getAnimationMs())
 
     closePendingPromotion()
     deps.onMoveMade()

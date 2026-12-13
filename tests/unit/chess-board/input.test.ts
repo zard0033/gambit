@@ -1,6 +1,7 @@
 // AC-3: disabled prop blocks input — requires component mount; not testable in unit env
 // AC-6: tap same piece cancels selection — chessground native + events.select wiring; not testable in unit env
 // AC-7: second touch ignored — chessground native pointer model; not testable in unit env
+// @vitest-environment happy-dom
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { buildLegalMoveShapes, buildAnimationDoneAt } from '../../../src/composables/use-board-input'
@@ -84,12 +85,39 @@ describe('buildAnimationDoneAt', () => {
   })
 
   // AC-1: move-made payload includes animationDoneAt as a Promise
-  it('test_buildAnimationDoneAt_withNullBoardRef_returnsPromise', () => {
+  it('test_buildAnimationDoneAt_returnsPromise', () => {
     // Arrange + Act
-    const result = buildAnimationDoneAt(null)
+    const result = buildAnimationDoneAt(300)
 
     // Assert
     expect(result).toBeInstanceOf(Promise)
   })
 
+  it('test_buildAnimationDoneAt_duration300_resolvesOnlyAfterTimerPlusRaf', async () => {
+    // Arrange
+    let done = false
+    void buildAnimationDoneAt(300).then(() => { done = true })
+
+    // Act + Assert — 315ms: timer (316ms) not fired yet
+    await vi.advanceTimersByTimeAsync(315)
+    expect(done).toBe(false)
+
+    // 316ms: timer fires and schedules the rAF; resolves after that frame
+    await vi.advanceTimersByTimeAsync(1)
+    await vi.advanceTimersByTimeAsync(16)
+    expect(done).toBe(true)
+  })
+
+  it('test_buildAnimationDoneAt_duration0_stillWaitsTimerPlusRaf', async () => {
+    // Arrange
+    let done = false
+    void buildAnimationDoneAt(0).then(() => { done = true })
+
+    // Act + Assert — same setTimeout(d+16) → rAF path, not "next rAF"
+    await vi.advanceTimersByTimeAsync(15)
+    expect(done).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    await vi.advanceTimersByTimeAsync(16)
+    expect(done).toBe(true)
+  })
 })

@@ -2,7 +2,6 @@ import { Chess } from 'chess.js'
 import type { Move, Square } from 'chess.js'
 import type { DrawShape, DrawBrushes } from 'chessground/draw'
 import type { Key } from 'chessground/types'
-import { PIECE_MOVE_ANIM_MS } from './use-board-renderer'
 import type { MoveMadePayload } from './use-chess-board'
 
 /** Chessground brush definitions — includes all required defaults plus custom overlays. */
@@ -31,25 +30,18 @@ export function buildLegalMoveShapes(fromSquare: Key, fen: string): DrawShape[] 
 }
 
 /**
- * Creates a Promise<void> that resolves when the moving piece animation finishes.
- * Primary: `transitionend` on `.cg-board piece` element.
- * Fallback: rAF-aligned setTimeout at PIECE_MOVE_ANIM_MS + 16ms (fires if no transitionend).
+ * Creates a Promise<void> that resolves once the moving piece animation has finished:
+ * `setTimeout(durationMs + 16)` then one rAF. `durationMs` is the chessground animation duration
+ * actually in effect (0 under prefers-reduced-motion).
+ * There is deliberately no `transitionend` path: chessground animates by writing `transform` from a
+ * rAF loop (vue3-chessboard.js, the animation `step` loop) and `cg-board piece` has no CSS
+ * transition, so that event never fires.
  */
-export function buildAnimationDoneAt(boardRef: HTMLElement | null): Promise<void> {
+export function buildAnimationDoneAt(durationMs: number): Promise<void> {
   return new Promise<void>((resolve) => {
-    const piece = boardRef?.querySelector<HTMLElement>('.cg-board piece') ?? null
-    function handler(): void {
-      clearTimeout(fallback)
-      piece?.removeEventListener('transitionend', handler)
+    setTimeout(() => {
       requestAnimationFrame(() => resolve())
-    }
-    // Whichever fires first cleans up the other path, so a piece that never transitions (chessground
-    // replaced the node mid-animation) still resolves without leaving a dangling listener.
-    const fallback = setTimeout(() => {
-      piece?.removeEventListener('transitionend', handler)
-      requestAnimationFrame(() => resolve())
-    }, PIECE_MOVE_ANIM_MS + 16)
-    piece?.addEventListener('transitionend', handler)
+    }, durationMs + 16)
   })
 }
 

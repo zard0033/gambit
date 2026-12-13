@@ -40,6 +40,8 @@ const boardApi = ref<BoardApi | null>(null)
 const boardRef = ref<HTMLElement | null>(null)
 
 const { prefersReducedMotion } = useReducedMotion()
+// chessground animation duration actually in effect (also what move-made's animationDoneAt waits for).
+const animationMs = computed(() => (prefersReducedMotion.value ? 0 : PIECE_MOVE_ANIM_MS))
 
 const { syncFen, onMoveMade } = useBoardRenderer(() => boardApi.value)
 
@@ -78,7 +80,7 @@ const {
   prefersReducedMotion,
   squareToRect,
   getBoardApi: () => boardApi.value,
-  getBoardRef: () => boardRef.value,
+  getAnimationMs: () => animationMs.value,
   onMoveMade,
   emitMove: (payload) => emit('move-made', payload),
 })
@@ -144,7 +146,7 @@ function onMove(move: Move): void {
     to: move.to,
     promotion: move.promotion,
     fen,
-    animationDoneAt: buildAnimationDoneAt(boardRef.value),
+    animationDoneAt: buildAnimationDoneAt(animationMs.value),
   })
 }
 
@@ -183,9 +185,9 @@ watch(
 // Apply prefers-reduced-motion: collapse animation duration to 0
 watch(
   prefersReducedMotion,
-  (reduced) => {
+  () => {
     boardApi.value?.setConfig({
-      animation: { duration: reduced ? 0 : PIECE_MOVE_ANIM_MS },
+      animation: { duration: animationMs.value },
     }, false)
   },
 )
@@ -417,15 +419,16 @@ defineExpose({ boardRef, squareToRect, resetPosition, rejectMove, reapplyFen })
   animation: check-glow-pulse 800ms ease-out forwards;
 }
 
-/* Coordinate labels on the wooden frame. Warm parchment tone, recessive (low opacity) so it reads as
-   an engraved marking — legible on the dark wood but never competing with the board or pieces. */
+/* Coordinate labels on the wooden frame. Solid --color-line (not a translucent parchment): at 0.6 alpha
+   the label was only 3.08:1 on the light end of the frame (#6f4b30); solid it is 5.22:1 there and 7.38:1
+   on the dark end (#523722). Absolutely positioned from JS-computed rects, so a utility class can't carry it. */
 .cb-coord {
   position: absolute;
   z-index: 5;
   font-size: 11px;
   line-height: 1;
-  color: rgba(233, 217, 186, 0.6);
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.28);
+  color: var(--color-line);
+  text-shadow: 0 1px 1px rgba(36, 18, 6, 0.45);
   pointer-events: none;
   user-select: none;
 }
