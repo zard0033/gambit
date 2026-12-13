@@ -2,8 +2,8 @@
 /**
  * One board of the Recognition Gate carousel (quick-specs/concept-deepening-page.md §15). The
  * judgement field stays SILENT — no highlights, no arrows, no hint/reveal escape hatch — so the
- * player must recognise the tactic (or its absence) unaided. The board owns its own geometry
- * (board-fit + wooden tray, matching LessonPlayer) and the refutation demo; the parent gate owns
+ * player must recognise the tactic (or its absence) unaided. The board sits in the shared WoodFrame
+ * (which owns board-fit) and owns the refutation demo; the parent gate owns
  * the carousel, Neve's bubble, and the verdict state machine.
  *
  * Judge results emitted to the parent (parent reads board.kind to pick Neve's words):
@@ -17,8 +17,8 @@
 import { ref, computed, watch } from 'vue'
 import { Chess } from 'chess.js'
 import ChessBoard from '@/components/chess-board.vue'
-import { useBoardFit } from '@/composables/use-board-fit'
 import { useReducedMotion } from '@/composables/use-reduced-motion'
+import { WoodFrame } from '@/components/ui/gambit'
 import type { RecognitionBoard } from '@/types/recognition'
 import type { MoveMadePayload } from '@/composables/use-chess-board'
 
@@ -44,8 +44,6 @@ const lastMove = ref<readonly [string, string] | null>(null)
 // True during the demo — freezes the board so the player can't interrupt the animation.
 const demoing = ref(false)
 
-const boardFit = ref<HTMLElement | null>(null)
-useBoardFit(boardFit)
 const boardCmp = ref<{
   rejectMove: (payload: MoveMadePayload, stillValid: () => boolean) => Promise<void>
   reapplyFen: () => void
@@ -138,20 +136,18 @@ defineExpose({ declareEmpty })
 </script>
 
 <template>
+  <!-- px-4：每一格左右留 1rem，給木框陰影（carousel 外框只在水平方向 clip）。「這裡沒有」鈕在 Neve 對話框（父元件），棋盤保持乾淨。 -->
   <div class="w-full shrink-0 px-4">
-    <!-- wooden tray：與課程／試煉／對局同款木盤。「這裡沒有」鈕在 Neve 對話框（父元件），棋盤保持乾淨。 -->
-    <div class="w-full rounded-[12px] bg-[linear-gradient(160deg,#6f4b30,#523722)] p-3 ring-1 ring-black/30 shadow-[0_12px_32px_rgba(10,30,24,0.45),inset_0_1px_0_rgba(255,228,194,0.20),inset_0_-2px_6px_rgba(0,0,0,0.38)]">
-      <div ref="boardFit" class="relative board-fit">
-        <ChessBoard
-          ref="boardCmp"
-          :fen="displayFen"
-          :player-color="playerColor"
-          :disabled="disabled"
-          :coordinates="true"
-          :last-move="lastMove"
-          @move-made="onMove"
-        />
-      </div>
-    </div>
+    <WoodFrame surface="deep">
+      <ChessBoard
+        ref="boardCmp"
+        :fen="displayFen"
+        :player-color="playerColor"
+        :disabled="disabled"
+        :coordinates="true"
+        :last-move="lastMove"
+        @move-made="onMove"
+      />
+    </WoodFrame>
   </div>
 </template>

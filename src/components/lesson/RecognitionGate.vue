@@ -6,6 +6,13 @@ export function shouldSwipe(dx: number, dy: number): 'prev' | 'next' | null {
   if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy)) return dx < 0 ? 'next' : 'prev'
   return null
 }
+
+/**
+ * Neve's interim line after a real board is declared empty while the round is still open. Spec
+ * §15.4 says the miss is only surfaced once the round settles and never names which board, so this
+ * says neither right nor wrong — it just acknowledges and points to the other boards (decisions-pending P4).
+ */
+export const MISSED_ACK = '記下了。先看看其他盤。'
 </script>
 
 <script setup lang="ts">
@@ -24,11 +31,10 @@ export function shouldSwipe(dx: number, dy: number): 'prev' | 'next' | null {
  */
 import { ref, reactive, computed, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowLeft, ChevronLeft, ChevronRight, Ban } from 'lucide-vue-next'
+import { ArrowRight, ChevronLeft, ChevronRight, Ban } from 'lucide-vue-next'
 import RecognitionBoard from '@/components/lesson/RecognitionBoard.vue'
 import { Button } from '@/components/ui/button'
-import { COACH } from '@/types/lesson'
-import { NeveAvatar } from '@/components/ui/gambit'
+import { TaskTopRow, NeveDialog } from '@/components/ui/gambit'
 import { RECOGNITION_COMPLETE_LINGER_MS } from '@/config/learning-loop-tuning'
 import type { RecognitionSet } from '@/types/recognition'
 
@@ -68,6 +74,7 @@ const feedback = computed<string | null>(() => {
   const v = currentVerdict.value
   if (v === 'correct') return b.kind === 'real' ? b.successText : b.emptyText
   if (v === 'trap' && b.kind === 'decoy') return b.trapText
+  if (v === 'missed') return MISSED_ACK
   return null
 })
 
@@ -130,6 +137,7 @@ let _lingerTimer: number | undefined
 onBeforeUnmount(() => { if (_lingerTimer !== undefined) window.clearTimeout(_lingerTimer) })
 
 function go(delta: number): void {
+  if (showIntro.value) return
   const next = idx.value + delta
   if (next >= 0 && next < boards.value.length) idx.value = next
 }
@@ -150,38 +158,48 @@ function onBubbleTouchEnd(e: TouchEvent): void {
   else if (dir === 'prev') go(-1)
 }
 
-// intro is a one-time entrance card (redesign H2): it carries the "this time it's different"
-// context once, so the bubble stays lean — just the current question + the action region.
+// The intro is Neve's first line in the dialog (persona: her words always live in the dialog). No
+// board accepts input until「換我判斷」— the first board then goes active and takes the same 360ms
+// reapplyFen + resize path as boards 2/3 (RecognitionBoard's active watch).
 const showIntro = ref(true)
+function startJudging(): void {
+  showIntro.value = false
+}
 </script>
+
 
 <template>
   <div class="flex h-dvh flex-col bg-surface-deep text-ink-on-deep">
-    <!-- Header: back + title -->
-    <header class="flex shrink-0 items-center gap-3 px-4 pb-2 pt-[calc(0.625rem+env(safe-area-inset-top))]">
-      <button
-        type="button"
-        :aria-label="backLabel"
-        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-white/8 text-ink-on-deep transition-colors hover:bg-white/[0.14] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold active:scale-95"
-        @click="router.push(backTo)"
-      ><ArrowLeft :size="20" :stroke-width="1.8" /></button>
-      <h1 class="flex-1 truncate font-display text-lg font-bold text-ink-on-deep" tabindex="-1">{{ title }}</h1>
-    </header>
+    <TaskTopRow :title="title" :back-label="backLabel" @back="router.replace(backTo)" />
 
-    <div class="flex min-h-0 flex-1 flex-col lg:mx-auto lg:w-full lg:max-w-5xl">
-      <!-- Carousel: 3 full-size boards; only the active takes input. Board size never changes —
-           only the track slides (避開醜轉場). -->
-      <div class="w-full shrink-0 overflow-hidden pt-1">
+    <!-- 手機：頂列 → 棋盤 → 對話框；桌機（≥md）：左盤右對話框，同 PlayView 的骨架。
+         每一格自帶左右 1rem（給木框陰影），所以桌機的邊距與欄距各扣 1rem，視覺上等於 PlayView 的 p-6／gap-6。 -->
+    <div class="flex min-h-0 flex-1 flex-col md:m-auto md:flex-none md:flex-row md:items-start md:gap-2 md:px-2 md:py-6">
+      <!-- Carousel：一次一盤，只移動整排盤、不改盤的大小。外框寬＝木框寬度公式＋2rem（每格 px-4），
+           木框寬 F＝max(13rem, min(100vw−2rem, 28rem, 100dvh−21.25rem))；21.25rem＝頂列 3.5rem＋盤下 1.25rem
+           ＋對話框下緣 0.75rem＋最高的對話框（整輪判完、回到漏看的那一盤，fork／mate 實量 250px（15.625rem），再留 2px）。≥sm 的下限照 PlayView
+           （chess-board.vue 在 sm 以上自帶 min-w 352px）。只在水平方向 clip（overflow-x: clip），
+           上下的木框陰影照樣畫得出來；pb-5 是盤與對話框之間的距離，也讓下方陰影落在深青底上。 -->
+      <div
+        class="mx-auto w-[max(15rem,min(100vw,30rem,100dvh_-_19.25rem))] shrink-0 overflow-x-clip pb-5 sm:w-[max(25.5rem,min(100vw,30rem,100dvh_-_19.25rem))] md:mx-0 md:w-[max(25.5rem,min(74vh_+_2rem,100vw_-_24rem,58rem))] md:pb-0"
+        data-testid="recognition-carousel"
+      >
         <div
           class="flex transition-transform duration-300 ease-out motion-reduce:transition-none"
           :style="{ transform: `translateX(-${idx * 100}%)` }"
         >
-          <div v-for="(b, i) in boards" :key="i" class="flex w-full shrink-0 justify-center" :inert="i !== idx">
+          <div
+            v-for="(b, i) in boards"
+            :key="i"
+            class="flex w-full shrink-0 justify-center"
+            :inert="i !== idx"
+            data-testid="recognition-slide"
+          >
             <RecognitionBoard
               :ref="(el) => setBoardRef(el, i)"
               :board="b"
               :player-color="playerColor"
-              :active="i === idx"
+              :active="!showIntro && i === idx"
               :locked="verdicts[i] === 'correct'"
               @judge="onJudge(i, $event)"
             />
@@ -189,25 +207,21 @@ const showIntro = ref(true)
         </div>
       </div>
 
-      <!-- Neve bubble — 頂列(Neve+導航) + 主問(執色併提問一句) + 小字引導 + 鈕。內容高度、不撐滿
-           (Eason: 別拉太大)。intro 在進場過場，不在這裡。 -->
-      <div class="shrink-0 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2">
-        <div
-          class="w-full rounded-[18px] bg-surface-card shadow-[0_6px_20px_rgba(8,24,18,0.28)]"
+      <!-- Neve 對話框：內容高、不撐滿。滑動手勢綁在這裡、不綁在棋盤上——棋盤的 pointer 事件歸 chessground。
+           讀屏播報靠 NeveDialog 根上的 aria-live（常駐節點、只換裡面的字）。 -->
+      <div class="shrink-0 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:w-80 md:p-0">
+        <NeveDialog
+          tone="light"
           @touchstart.passive="onBubbleTouchStart"
           @touchend.passive="onBubbleTouchEnd"
         >
-          <!-- 頂列：Neve 頭像+名 ‖ carousel 導航（進度點 + 左右切換）。M4：導航併進頂列。 -->
-          <div class="flex items-center justify-between gap-2 px-4 pb-2 pt-3.5">
-            <span class="flex items-center gap-2">
-              <NeveAvatar size="md" surface="cream" />
-              <span class="font-sans text-sm text-ink">{{ COACH.name }}</span>
-            </span>
-            <div class="flex items-center gap-2">
+          <template #nav>
+            <!-- 開場時先藏起來但保留位置，開場前後對話框不跳。 -->
+            <div class="flex items-center gap-2" :class="showIntro ? 'invisible' : ''">
               <button
                 type="button"
                 aria-label="上一盤"
-                class="flex h-11 w-11 items-center justify-center rounded-full text-ink-muted transition-colors hover:text-ink disabled:opacity-30"
+                class="flex size-11 items-center justify-center rounded-full text-ink-muted transition-colors hover:text-ink disabled:opacity-30"
                 :disabled="idx === 0"
                 @click="go(-1)"
               ><ChevronLeft :size="18" :stroke-width="1.8" /></button>
@@ -215,95 +229,68 @@ const showIntro = ref(true)
                 <span
                   v-for="(v, i) in verdicts"
                   :key="i"
-                  class="h-2 w-2 rounded-full transition-colors"
+                  class="size-2 rounded-full transition-colors"
                   :class="[
                     v === 'pending' ? 'bg-ink/15' : 'bg-primary',
                     i === idx ? 'ring-2 ring-primary/40 ring-offset-1 ring-offset-surface-card' : '',
                   ]"
+                  data-testid="recognition-dot"
                 />
               </div>
               <button
                 type="button"
                 aria-label="下一盤"
-                class="flex h-11 w-11 items-center justify-center rounded-full text-ink-muted transition-colors hover:text-ink disabled:opacity-30"
+                class="flex size-11 items-center justify-center rounded-full text-ink-muted transition-colors hover:text-ink disabled:opacity-30"
                 :disabled="idx === boards.length - 1"
                 @click="go(1)"
               ><ChevronRight :size="18" :stroke-width="1.8" /></button>
             </div>
-          </div>
+          </template>
 
-          <div class="px-4 pb-4">
-            <!-- 常駐 live region：aria-live 只在「既存區域的內容變化」時播報，掛載即帶內容的
-                 v-if 元素常被 VoiceOver/NVDA 靜默跳過——所以視覺元素不掛 aria-live，改由這個
-                 永在 DOM 的 sr-only 容器換字（同 chess-board 鍵盤播報的 pattern）。 -->
-            <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">
-              {{ showMissedHint ? set.missedHint : (currentVerdict !== 'pending' ? feedback : '') }}
-            </div>
-            <!-- 漏看提示（重判時，不點破哪盤）。 -->
+          <!-- 開場：Neve 先說這次不一樣，按「換我判斷」才開始（之前所有盤都不收走子）。 -->
+          <template v-if="showIntro">
+            <p data-testid="recognition-intro" class="font-lesson text-base leading-relaxed text-ink">{{ set.intro }}</p>
+            <Button
+              class="mt-3 h-11 min-h-11 w-full justify-center gap-2 text-sm"
+              data-testid="recognition-start"
+              @click="startJudging"
+            >換我判斷 <ArrowRight :size="16" :stroke-width="1.8" aria-hidden="true" /></Button>
+          </template>
+
+          <template v-else>
+            <!-- 整輪判完有漏看：重開那一盤，不點破是哪一盤。 -->
             <p
               v-if="showMissedHint"
               data-testid="recognition-missed"
-              class="mb-3 rounded-[10px] bg-hint-light px-3 py-2 font-lesson text-[14px] leading-relaxed text-hint-fg"
+              class="mb-2 font-lesson text-base leading-relaxed text-ink"
             >{{ set.missedHint }}</p>
 
             <!-- 未判定：主問（執色併提問一句）＋小字引導。 -->
             <template v-if="currentVerdict === 'pending'">
-              <p data-testid="recognition-prompt" class="font-lesson text-[16px] leading-relaxed text-ink">
+              <p data-testid="recognition-prompt" class="font-lesson text-base leading-relaxed text-ink">
                 你執<span class="font-bold">{{ turnColor }}</span>，{{ set.prompt }}
               </p>
-              <p class="mt-1 font-sans text-[13px] leading-relaxed text-ink-faint">有的話走出來，沒有的話就按「這裡沒有」。</p>
+              <p class="mt-1 font-sans text-label text-ink-muted">有的話走出來，沒有的話就按「這裡沒有」。</p>
             </template>
 
-            <!-- 已判定：Neve 回饋（trap 仍可重判、見下方鈕）。播報走上方常駐 live region。 -->
+            <!-- 已判定：Neve 回饋。誘餌走錯仍可重判（見下方鈕）；真盤按了「這裡沒有」只先記下、不說對錯。 -->
             <p
               v-else
               data-testid="recognition-feedback"
-              class="font-lesson text-[16px] leading-relaxed text-ink"
+              class="font-lesson text-base leading-relaxed text-ink"
             >{{ feedback }}</p>
 
-            <!-- 「這裡沒有」：未判對（pending/trap/missed）才在。 -->
+            <!-- 「這裡沒有」：未判定與誘餌走錯時才在；判對、或真盤已按過「這裡沒有」就收起。 -->
             <Button
-              v-if="currentVerdict !== 'correct'"
+              v-if="currentVerdict === 'pending' || currentVerdict === 'trap'"
               variant="outline"
-              class="mt-3.5 h-11 w-full justify-center gap-2 text-sm transition active:scale-[0.98]"
+              class="mt-3 h-11 min-h-11 w-full justify-center gap-2 text-sm transition active:scale-[0.98]"
               data-testid="recognition-empty"
               @click="declareCurrentEmpty"
-            ><Ban :size="16" :stroke-width="1.8" /> 這裡沒有</Button>
-          </div>
-        </div>
+            ><Ban :size="16" :stroke-width="1.8" aria-hidden="true" /> 這裡沒有</Button>
+          </template>
+        </NeveDialog>
       </div>
     </div>
-
-    <!-- 進場一次性過場（H2）：判斷場開場白，承載「這次不一樣」脈絡，點一下開始；之後氣泡保持精簡。 -->
-    <Transition name="intro-fade">
-      <div
-        v-if="showIntro"
-        class="fixed inset-0 z-40 flex items-center justify-center bg-[rgba(8,24,18,0.86)] px-8"
-        @click="showIntro = false"
-      >
-        <div class="max-w-sm text-center">
-          <p class="font-lesson text-[17px] leading-loose text-ink-on-deep">{{ set.intro }}</p>
-          <Button variant="gold" class="mt-7" @click.stop="showIntro = false">換我判斷 →</Button>
-        </div>
-      </div>
-    </Transition>
   </div>
 </template>
-
-<style scoped>
-/* 進場過場淡入淡出（只動 opacity）；尊重 reduced-motion。 */
-.intro-fade-enter-active,
-.intro-fade-leave-active {
-  transition: opacity 0.3s ease;
-}
-.intro-fade-enter-from,
-.intro-fade-leave-to {
-  opacity: 0;
-}
-@media (prefers-reduced-motion: reduce) {
-  .intro-fade-enter-active,
-  .intro-fade-leave-active {
-    transition: none;
-  }
-}
-</style>
