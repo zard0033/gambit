@@ -3,8 +3,7 @@
 
 ## Priority Context
 <!-- ALWAYS loaded. Keep under 500 chars. Critical discoveries only. -->
-Epic: 全站視覺重構（2026-11-17 起）。現況：審查報告完成＝`production/visual-review-2026-11-17.md`，`src/` 一行都還沒動。
-Task: 方向已拍板＝混搭（`design/demos/visual-redesign-2026-11/mix.html`）。對局頁全屏、側板中文回黑體、練習頁退役外殼也已拍板；五處超標動效要逐項做對照給 Eason 看。拍板紀錄在同目錄 `decisions.md` 最上面。第 1 波 1a（對局全屏＋記譜紙＋完局印、棋憶深青頂列＋分析中同版面、走錯不滑回三處修正）已完成。對局頁三組循環動畫拍板保留現況。下一步＝1b（課程、深化、判斷場換共用骨架）。他拍板前不動 src/ 的 UI。黑體缺字已修（16edabd）。細節在 MANUAL「視覺重構交接」。
+Epic: 全站視覺重構（2026-11-17 起）。第 1 波 1a 已 push；1b（課程、深化、判斷場換骨架＋1a 後續）七個 commit 只在本機、未 push——等 Eason 看 `design/demos/visual-redesign-2026-11/compare-1b/` 前後截圖、`motion-compare-1b.html`，並拍板同目錄 `decisions-1b.md` 的 P1–P4、P12、P13。拍板後才 push（照 Pre-Push Checklist），再開第 2 波（外框與首頁、轉場、按壓回饋）。
 判斷訓練釐清（Q3 起）暫停中，待辦在 MANUAL。
 ⚠️ 動 engine 解析層：`handshake.ts` 寫死 `MultiPV 1` 且與 review 分析共用，勿污染分析。
 定位 SoT＝`production/positioning-v2-2026-08-02.md`。
@@ -35,14 +34,18 @@ Task: 方向已拍板＝混搭（`design/demos/visual-redesign-2026-11/mix.html`
 待查的產品隱憂
 - Stockfish 握手 uciok 上限 5 秒包含 7MB WASM 下載與編譯；慢網路首次載入可能被判成引擎壞掉、AI 一走子就認輸。推論未實測，細節在 wiki `e2e-load-flaky`。
 
-1a 之後的後續（review 列的 LOW，排進 1b）
-- 「思考中」文字在呼吸動畫低點對比約 3.4:1（動畫只該作用在點上）；完局沒有讀屏播報；棋憶流式棋譜 11px；`buildAnimationDoneAt` 的 `.cg-board piece` 選擇器實際對不到（只靠 fallback 計時器）；score-sheet 捲到最新一手沒有 E2E；`index.html` 缺 `viewport-fit=cover`；對局中途離開後 `isGameInProgress` 不歸零；練習頁同型走錯 bug（頁面要退役，不修）。
+1b 之後的後續（1a 的 LOW 已在 1b 修完，下列是剩的）
+- `viewport-fit=cover` 移成 decisions-1b P12，要 iPhone 實測才定。
+- 判斷場木框左右陰影可能被每格 16px 邊距切掉約 12px（架構審查 L1）；截圖看不出來，實機再看。修法＝每格 px-7、carousel 寬 +3.5rem，盤小 1.5rem。
+- `RecognitionBoard.vue` 的 360ms timer 與示範 delay 沒在 unmount 清（舊寫法、無害）。
+- 部署後實機驗：課程走錯滑回、判斷場第一／二盤走子、深化收尾、iOS 邊緣返回手勢。
+- 練習頁同型走錯 bug：頁面要退役，不修。
 
 還沒看、動工前要補
 - 已登入的畫面（48 張全是訪客）、失敗狀態、學習頁全部上完的樣子、判斷場完整流程、reduced-motion、實機（Windows 的 Playwright WebKit 字重不準）。
 
 沒人拍板前不要做的
-- 不要直接開第 1 波：它依賴對局頁要不要全屏隱藏底部導覽、側板回黑體（推翻 2026-06-09）、練習頁去留、五處超標動效留哪些。
+- 不要 push 1b、不要開第 2 波：等 Eason 看完 1b 前後截圖與 decisions-1b.md。
 - `CLAUDE.md` 的「UI 潤飾路由」指向 `~/.claude/rules/ui-design-flow.md`，該檔已不存在，路由是斷的；要不要改指 impeccable 待 Eason 決定。
 
 ### 2026-10-14 06:22

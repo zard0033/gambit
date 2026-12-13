@@ -36,3 +36,11 @@
 - **Pages:** e2e-load-flaky-webkit-e2e-stockfish-5-2026-11-18.md
 - **Summary:** Created new page "e2e-load-flaky webkit E2E 在平行負載下的兩種假紅，與 Stockfish 握手 5 秒的隱憂（2026-11-18）"
 
+## [2026-11-18T15:12:35.066Z] ingest
+- **Pages:** session-log-2026-11-18-5f0f21c1.md
+- **Summary:** Auto-captured session log for 42011d45-a146-4aba-b1f2-1b265b6f5387 (omc-wiki-capture:dd51d96ba161391d9c4c991860044a6e6ab5e6260019712fb4dc05ecdf5b8a13)
+
+## [2026-12-13T15:17:27.195Z] ingest
+- **Pages:** wave1b-traps-1b-sarasa-hinting-55-2026-12-13.md
+- **Summary:** Created new page "wave1b-traps 1b 踩到的三個坑：滑回斷言在動畫起點就成立、Sarasa 新版 hinting 讓子集漲 55%、桌機關動畫效果看不到動效（2026-12-13）"
+
