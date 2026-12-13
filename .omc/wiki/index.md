@@ -1,6 +1,6 @@
 # Wiki Index
 
-> 11 pages | Last updated: 2026-12-13T15:17:27.312Z
+> 12 pages | Last updated: 2026-12-13T16:21:15.818Z
 
 ## debugging
 
@@ -12,6 +12,7 @@
 
 ## decision
 
+- [product-rethink 2026-12-14 產品形狀重想：為什麼怪、改成什麼](product-rethink-2026-12-14.md) — # product-rethink 2026-12-14 產品形狀重想：為什麼怪、改成什麼
 - [visual-redesign-decisions 視覺重構方向與拍板（2026-11-18）](visual-redesign-decisions-2026-11-18.md) — # visual-redesign-decisions 視覺重構方向與拍板（2026-11-18）
 - [wave2-decisions 棋憶 wave 2 拍板與定位 v2 刪除期判決](wave2-decisions-wave-2-v2.md) — # wave2-decisions 棋憶 wave 2 拍板與定位 v2 刪除期判決
 

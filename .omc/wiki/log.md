@@ -44,3 +44,7 @@
 - **Pages:** wave1b-traps-1b-sarasa-hinting-55-2026-12-13.md
 - **Summary:** Created new page "wave1b-traps 1b 踩到的三個坑：滑回斷言在動畫起點就成立、Sarasa 新版 hinting 讓子集漲 55%、桌機關動畫效果看不到動效（2026-12-13）"
 
+## [2026-12-13T16:21:15.754Z] ingest
+- **Pages:** product-rethink-2026-12-14.md
+- **Summary:** Created new page "product-rethink 2026-12-14 產品形狀重想：為什麼怪、改成什麼"
+

@@ -3,7 +3,7 @@
 
 ## Priority Context
 <!-- ALWAYS loaded. Keep under 500 chars. Critical discoveries only. -->
-Epic: 全站視覺重構（2026-11-17 起）。第 1 波 1a 已 push；1b 十個 commit 只在本機、未 push。P3／P4／P13 已拍板並施工；P1（判斷場對話框色）Eason 說「哪裡不太對」，要一起看 `compare-1b/after-judge-*` 找原因。push 前擬跑 impeccable 只出報告的全頁審查（待 Eason 點頭）。之後照 Pre-Push Checklist push，再開第 2 波。
+Epic: 全站視覺重構（2026-11-17 起）。⛔ 2026-12-14 產品重想：訪談完成，新概念＝`production/product-concept-2026-12-14.md`（學一個概念→中局實戰不預告遇到→記抓到率→雷達圖成長→最弱一面決定下一堂），待 Eason 看過再改。下一步＝對照概念逐項決定現有零件去留。視覺第 2 波停；1b 本機未 push（測試全綠），push 與否等零件去留一起定。
 判斷訓練釐清（Q3 起）暫停中，待辦在 MANUAL。
 ⚠️ 動 engine 解析層：`handshake.ts` 寫死 `MultiPV 1` 且與 review 分析共用，勿污染分析。
 定位 SoT＝`production/positioning-v2-2026-08-02.md`。
